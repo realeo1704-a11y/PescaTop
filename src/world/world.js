@@ -31,7 +31,8 @@ export class World {
   setTime(timeId, rain = 0) {
     this.time = timeId; this.rainK = rain; const T = this.sky.set(timeId, this.spot.sunAz, rain); this.sun.color.setRGB(...T.sun); this.sun.intensity = T.i * (1 - rain * 0.82); this.hemi.color.setRGB(...T.sky).lerp(new THREE.Color(0.62, 0.68, 0.75).multiplyScalar(timeId === 'notte' ? 0.22 : 1), rain * 0.8); this.hemi.groundColor.setRGB(...T.ground); this.hemi.intensity = T.hi * (1 - rain * 0.12); this.water.u.uLight.value = T.water * (1 - rain * 0.35); this.rain.set(rain, timeId === 'notte' ? 0.3 : 1); this.wild.setTime(timeId, rain); this.night = timeId === 'notte' ? 1 : timeId === 'giorno' ? 0 : 0.35; this.reflect();
   }
-  reflect() { const env = this.water.capture(this.r, this.scene, this.hide); this.env?.dispose(); const xr = this.r.xr.enabled; this.r.xr.enabled = false; this.env = this.pm.fromCubemap(env); this.r.xr.enabled = xr; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.75; }
+  // lazy: rimanda la foto dei riflessi (serve a chi gira il video e deve solo raggiungere un certo istante)
+  reflect() { if (this.lazy && this.env) { this.due = true; return; } this.due = false; const env = this.water.capture(this.r, this.scene, this.hide); this.env?.dispose(); const xr = this.r.xr.enabled; this.r.xr.enabled = false; this.env = this.pm.fromCubemap(env); this.r.xr.enabled = xr; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.75; }
   // Chi gioca si è spostato: alberi veri, erba e ombre lo seguono
   moveTo(x, z, yaw, first) {
     this.px = x; this.pz = z; if (!first) { this.forest.relod(x, z); this.grass.relod(x, z); } const y = groundAt(this.spot, x, z), D = ATM.uSun.value; this.sun.position.copy(D).multiplyScalar(45).add(new THREE.Vector3(x, y, z)); this.sun.target.position.set(x, y, z); this.water.follow(x, z); this.wild.follow(x, z); this.rain.follow(x, z); this.r.shadowMap.needsUpdate = true;

@@ -7,9 +7,11 @@ const { chromium } = createRequire(import.meta.url)('playwright'), FPS = 30, [mo
 const root = fileURLToPath(new URL('..', import.meta.url)), T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: mode === 'video' ? { width: W, height: H } : { width: 320, height: 180 } });
-p.on('pageerror', (e) => { console.error('ERRORE', e.message); process.exit(1); });
+p.setDefaultTimeout(300000); p.on('pageerror', (e) => { console.error('ERRORE', e.message); process.exit(1); });
 await p.goto(`http://localhost:${srv.address().port}/index.html?capture`); await p.waitForFunction('globalThis.ready', null, { timeout: 180000 });
-const total = await p.evaluate((FPS) => {
+// in modalità video il numero di fotogrammi si può passare con TOTAL, così non serve una prima passata a vuoto
+const total = mode === 'video' && process.env.TOTAL ? +process.env.TOTAL : await p.evaluate((FPS) => {
+  game.world.lazy = true;
   globalThis.evs = []; game.listeners.push((n, d, t) => evs.push([director().t, n, d])); demo.start(); let n = 0, k0 = 0; while (demo.step(1 / FPS)) { n++; const w = game.win, k = w.visible ? (1 - w.k) * w.show : 0; if (Math.abs(k - k0) > 0.02) { evs.push([director().t, '@sotto', k]); k0 = k; } } const count = evs.length; globalThis.evAll = evs.slice(0, count); return n;
 }, FPS);
 if (mode === 'info') console.log(total);
@@ -27,9 +29,9 @@ if (mode === 'audio') {
 }
 if (mode === 'video') {
   const from = +arg[0], to = Math.min(total, +arg[1]), ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', arg[2]], { stdio: ['pipe', 'inherit', 'inherit'] });
-  await p.reload(); await p.waitForFunction('globalThis.ready', null, { timeout: 180000 });
+  if (!process.env.TOTAL) { await p.reload({ timeout: 180000 }); await p.waitForFunction('globalThis.ready', null, { timeout: 180000 }); }
   await p.evaluate(({ from, W, H, total, FPS }) => {
-    demo.start(); for (let i = 0; i < from; i++) demo.step(1 / FPS); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), k = W / 1920, F = 'Fredoka';
+    game.world.lazy = true; demo.start(); for (let i = 0; i < from; i++) demo.step(1 / FPS); game.world.lazy = false; if (game.world.due) { game.world.reflect(); game.afterWorld(); } const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), k = W / 1920, F = 'Fredoka';
     globalThis.shoot = (i, every) => { // immagine del gioco + titoli
       for (let q = 0; q < every; q++) demo.step(1 / FPS); demo.render(); x.globalAlpha = 1; x.drawImage(renderer.domElement, 0, 0, W, H); const d = director(), t = i / FPS;
       const text = (s, px, y, size, w, a) => { x.globalAlpha = a; x.font = `${w} ${size * k}px ${F}`; x.fillStyle = '#fff6e3'; x.shadowColor = 'rgba(40,16,4,.55)'; x.shadowBlur = 30 * k; x.fillText(s, px * k, y * k); x.shadowBlur = 0; };

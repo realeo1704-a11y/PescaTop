@@ -69,7 +69,7 @@ const NT = makeNoise(52), tzb = (x) => 0.9 + 0.9 * S(x / 8) + 0.5 * S(x / 3.7 + 
 const tC = (x, z) => x - (CLIFF + 1.6 * NT.noise(z / 5, 3) + 0.10 * Math.pow(z + 5, 2) * (Math.abs(z + 5) < 6 ? 0.25 : 0.12)), tE = (x, z) => Math.max(z - tzb(x), tzf(x) - z, Math.min(6, tC(x, z)));
 const torrente = {
   id: 'torrente', name: 'Torrente', desc: 'Acqua gelida e limpida sotto la cascata: regno delle trote.', time: 'alba', sunAz: -64 * D,
-  start: { x: 0, z: 1.75, yaw: 0.0 }, platforms: [], e: tE, cast: 0.62,
+  start: { x: 0, z: 1.75, yaw: 0.0 }, platforms: [], e: tE, cast: 0.62, keen: 2.2,
   h(x, z, e = tE(x, z)) {
     if (e < 0) { const pool = 1 + 1.1 * Math.exp(-Math.pow((x - 15) / 9, 2)), rap = smoothstep(-13, -20, x); return Math.min(-0.03, bed(NT, x, z, lerp(1.9, 0.75, rap) * pool * (1 - Math.exp(e / 2.0)), 0.5)); }
     const c = tC(x, z), far = tzf(x) - z > 0, en = Math.max(z - tzb(x), tzf(x) - z), n = NT.fbm(x / 7, z / 7, 4); let h = far ? smoothstep(0, 2.4, en) * 1.3 + en * 0.42 : smoothstep(0, 1.6, en) * 0.30 + Math.min(en, 5) * 0.05 + Math.max(0, en - 5) * 0.34; if (en < 0) h = 0;

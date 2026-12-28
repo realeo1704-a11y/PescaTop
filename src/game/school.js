@@ -10,14 +10,15 @@ export class School {
   // forced: { fish, from, eager } per demo e prove
   // hold: secondi minimi prima della prima abboccata
   populate(c, spot, time, rain, forced) {
-    this.fish = []; this.hold = forced?.hold ?? 3; this.only = forced?.only; const n = forced?.crowd ?? 17; const schools = {}; for (let i = 0; i < n; i++) { const f = forced?.ids ? makeFish(forced.ids[i % forced.ids.length], undefined) : drawFish(rand, spot.fish, time, rain); if (forced?.ids) Object.assign(f, makeFish(f.id, lerp(...f.species.w, rand(0.1, 0.6)))); this.add(c, f, spot, schools); }
+    this.cy = c.y; this.fish = []; this.hold = forced?.hold ?? (spot.keen ? 1.2 : 2.5); this.only = forced?.only; const n = forced?.crowd ?? 17; const schools = {}; for (let i = 0; i < n; i++) { const f = forced?.ids ? makeFish(forced.ids[i % forced.ids.length], undefined) : drawFish(rand, spot.fish, time, rain); if (forced?.ids) Object.assign(f, makeFish(f.id, lerp(...f.species.w, rand(0.1, 0.6)))); this.add(c, f, spot, schools); }
     if (forced?.fish) { const f = this.add(c, forced.fish, spot, {}); const a = forced.ang ?? rand(-0.8, 0.8), r = forced.from ?? 4; f.pos.x = c.x + Math.sin(a) * r; f.pos.z = c.z - Math.cos(a) * r; f.pos.y = clamp(c.y + 0.1, this.env.h(f.pos.x, f.pos.z) + 0.3, -0.35); f.eager = forced.eager ?? 1; f.star = true; }
   }
   add(c, data, spot, schools) {
     const S = data.species, q = S.points < 20 && schools[data.id]; let x, z, k = 0; do { const a = rand(0, 6.28), r = q ? rand(0.3, 1.2) : 1.7 + 5.4 * Math.sqrt(rand()); x = (q ? q.pos.x : c.x) + Math.sin(a) * r; z = (q ? q.pos.z : c.z) + Math.cos(a) * r; } while (this.env.h(x, z) > -0.6 && k++ < 14); if (this.env.h(x, z) > -0.4) { x = c.x + rand(-1, 1); z = c.z + rand(-1, 1); }
     const f = { ...data, pos: new THREE.Vector3(x, this.depth(x, z, S.lay), z), vel: new THREE.Vector3(), heading: rand(0, 6.28), pitch: 0, phase: rand(0, 6), beat: 4, mode: 'roam', interest: 0, t: 0, next: 0, tx: x, tz: z, seen: rand(0.75, 1.15), eager: 0, bend: 0, lead: q || null }; schools[data.id] ||= f; this.fish.push(f); return f;
   }
-  depth(x, z, lay) { const b = this.env.h(x, z); return clamp(lerp(b + 0.22, -0.35, lay) + rand(-0.25, 0.25), b + 0.16, -0.22); }
+  // quota preferita, ma richiamata verso l'esca: così i pesci si vedono anche dove il fondale è profondo
+  depth(x, z, lay) { const b = this.env.h(x, z); return clamp(lerp(lerp(b + 0.22, -0.35, lay), Math.max(b + 0.2, this.cy ?? b), 0.45) + rand(-0.3, 0.3), b + 0.16, -0.22); }
   // bait: { pos, like(species)→0..1, action 0..1, tech, live }
   update(dt, bait) {
     let bite = null; this.hold -= dt; const env = this.env, flow = env.flow || { x: 0, z: 0 };
@@ -25,12 +26,12 @@ export class School {
       f.t += dt; const S = f.species, d = bait ? A.copy(bait.pos).sub(f.pos).length() : 99, like = bait ? bait.like(f) : 0; let sp = 0.35, tx = f.tx, tz = f.tz, ty = null;
       if (f.mode === 'hooked') continue;
       if (bait?.live && f.mode !== 'flee') { // interesse: gradimento × azione × vicinanza
-        const near = clamp(1.25 - d / (6.5 + 2.5 * (like > 1 ? 1 : 0))), gain = (like * bait.action * near * f.seen * 0.36 + (f.eager ? near * 0.55 * bait.action * f.eager : 0)); f.interest = clamp(f.interest + dt * (gain - (bait.action < 0.12 ? 0.10 : 0.035)), 0, 1.3); if (f.star) f.interest = Math.max(f.interest, 0.3);
+        const near = clamp(1.25 - d / (6.5 + 2.5 * (like > 1 ? 1 : 0))), gain = (like * bait.action * near * f.seen * 0.36 * (env.spot?.keen || 1) + (f.eager ? near * 0.55 * bait.action * f.eager : 0)); f.interest = clamp(f.interest + dt * (gain - (bait.action < 0.12 ? 0.10 : 0.035)), 0, 1.3); if (f.star) f.interest = Math.max(f.interest, 0.3);
       } else if (f.mode !== 'flee') f.interest = Math.max(0, f.interest - dt * 0.3);
       if (f.mode === 'roam') {
         if (f.lead) { tx = f.lead.pos.x + Math.sin(f.seen * 40) * 1.1; tz = f.lead.pos.z + Math.cos(f.seen * 40) * 1.1; } if (f.t > f.next) { f.next = f.t + rand(3, 7); let k = 0, x, z; do { x = f.pos.x + rand(-5, 5); z = f.pos.z + rand(-5, 5); } while (env.h(x, z) > -0.7 && k++ < 9); f.tx = x; f.tz = z; f.ty = this.depth(x, z, S.lay); } ty = f.ty; sp = 0.22 + S.speed * 0.14; if (f.interest > 0.24 && bait?.live && d < 9) { f.mode = 'follow'; f.t0 = f.t; }
       } else if (f.mode === 'follow') { // si avvicina e resta appena dietro
-        const back = 0.16 + f.length * 0.55; Bv.copy(bait ? bait.pos : f.pos); if (!bait?.live || f.interest < 0.12) { f.mode = 'roam'; f.next = 0; continue; } const ang = f.seen * 25 + f.t * 0.25, ring = f.interest > 0.72 || f === this.closest ? 0 : 0.55; tx = Bv.x + Math.sin(ang) * ring; tz = Bv.z + Math.cos(ang) * ring; ty = Bv.y + (ring ? Math.sin(ang * 1.3) * 0.2 : 0); sp = clamp((d - back) * 1.5, 0, S.speed * 0.8) + bait.speed * (d < 1.6 ? 0.95 : 1.15); if (f.interest >= 1 && this.hold <= 0 && (!this.only || f.star) && d < back + 0.35 && !bite && !this.fish.some((o) => o.mode === 'bite')) { f.mode = 'bite'; bite = f; }
+        const back = 0.16 + f.length * 0.55; Bv.copy(bait ? bait.pos : f.pos); if (!bait?.live || f.interest < 0.12) { f.mode = 'roam'; f.next = 0; continue; } const ang = f.seen * 25 + f.t * 0.25, ring = f === this.closest ? 0 : 0.75 + f.length * 0.8; tx = Bv.x + Math.sin(ang) * ring; tz = Bv.z + Math.cos(ang) * ring; ty = Bv.y + (ring ? Math.sin(ang * 1.3) * 0.2 : 0); sp = clamp((d - back) * 1.5, 0, S.speed * 0.8) + bait.speed * (d < 1.6 ? 0.95 : 1.15); if (f.interest >= 1 && this.hold <= 0 && (!this.only || f.star) && d < back + 0.35 && !bite && !this.fish.some((o) => o.mode === 'bite')) { f.mode = 'bite'; bite = f; }
       } else if (f.mode === 'flee') { sp = S.speed * 1.3 * Math.exp(-(f.t - f.t0) * 0.7) + 0.3; if (f.t - f.t0 > 3.2) { f.mode = 'roam'; f.interest = 0; f.next = 0; f.seen *= 0.6; } }
       if (f.mode === 'bite') { // presa in bocca: resta sull'esca
         if (bait) { f.pos.lerp(Bv.copy(bait.pos).add(A.set(Math.sin(f.heading), 0, Math.cos(f.heading)).multiplyScalar(-0.01)), 1 - Math.exp(-dt / 0.06)); f.vel.set(0, 0, 0); f.beat = 13; f.phase += dt * f.beat; f.bend = Math.sin(f.t * 9) * 0.10; } continue;
@@ -42,7 +43,7 @@ export class School {
       const v = damp(f.sp || 0, sp * al, 0.25, dt); f.sp = v; f.pos.x += (Math.sin(f.heading) * v + flow.x * 0.0) * dt; f.pos.z += Math.cos(f.heading) * v * dt; const bed = env.h(f.pos.x, f.pos.z), top = -0.10 - f.length * 0.12; let y = ty ?? f.pos.y; y = clamp(y, bed + 0.08 + f.length * 0.16, top); const oy = f.pos.y; f.pos.y = damp(f.pos.y, y, f.mode === 'follow' ? 0.5 : 1.6, dt); if (f.pos.y < bed + 0.05 + f.length * 0.12) f.pos.y = Math.min(-0.08, bed + 0.05 + f.length * 0.12); f.pitch = damp(f.pitch, clamp((f.pos.y - oy) / Math.max(dt, 1e-3) / Math.max(0.35, v) * 0.7, -0.6, 0.6), 0.2, dt); if (bed > -0.45) { f.heading += dt * 3; f.next = 0; }
       f.beat = 3 + v * 7 / Math.sqrt(Math.max(0.3, f.length)); f.phase += dt * f.beat;
     }
-    if (bait) { let m = 99; this.closest = null; for (const f of this.fish) if (f.mode === 'follow') { const d = f.pos.distanceTo(bait.pos) - f.interest; if (d < m) { m = d; this.closest = f; } } }
+    if (bait) { let m = 99; this.closest = null; for (const f of this.fish) if (f.mode === 'follow') { const d = f.pos.distanceTo(bait.pos) - f.interest * 2 - (this.only && f.star ? 50 : 0); if (d < m) { m = d; this.closest = f; } } }
     // chi resta troppo indietro ricompare davanti, oltre il limite della visibilità
     if (bait) for (const f of this.fish) if (f.mode === 'roam' && !f.star && Math.hypot(f.pos.x - bait.pos.x, f.pos.z - bait.pos.z) > 15) { let k = 0, x, z; do { const a = rand(0, 6.28); x = bait.pos.x + Math.sin(a) * 11; z = bait.pos.z + Math.cos(a) * 11; } while (env.h(x, z) > -0.8 && k++ < 8); if (env.h(x, z) < -0.5) { f.pos.set(x, this.depth(x, z, f.species.lay), z); f.next = 0; f.lead = null; } }
     return bite;

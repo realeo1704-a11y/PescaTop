@@ -12,4 +12,5 @@ export function readGesture(J, side) {
 }
 // Canna impugnata: esce dal lato del pollice, inclinata un po' in avanti rispetto al pugno
 export function rodFromHand(g, tilt) { const c = Math.cos(tilt), s = Math.sin(tilt), r = g.thumb.clone().multiplyScalar(c).addScaledVector(g.fwd, s).normalize(), u = g.thumb.clone().multiplyScalar(s).addScaledVector(g.fwd, -c).normalize(), Z = r.clone().negate(), X = u.clone().cross(Z).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Z.clone().cross(X), Z)); }
-export function palmFacing(back, palm, head, headFwd) { const to = V().copy(head).sub(palm), d = to.length(); to.divideScalar(d); return -back.dot(to) > 0.62 && -to.dot(headFwd) > 0.80 && d < 0.75; }
+// loose: soglie più larghe per chi ha già il menù aperto, così non sfarfalla
+export function palmFacing(back, palm, head, headFwd, loose) { const to = V().copy(head).sub(palm), d = to.length(); to.divideScalar(d); return -back.dot(to) > (loose ? 0.36 : 0.62) && -to.dot(headFwd) > (loose ? 0.62 : 0.80) && d < (loose ? 0.90 : 0.75); }

@@ -3,7 +3,7 @@
 //   node tools/record-video.mjs audio audio.wav
 //   node tools/record-video.mjs info                     (numero di fotogrammi)
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)('playwright'), FPS = 30, [mode, ...arg] = process.argv.slice(2), W = +(process.env.W || 1920), H = Math.round(W * 9 / 16), STEP = +(process.env.STEP || 1); // STEP > 1: anteprima veloce, un fotogramma ogni STEP
+const { chromium } = createRequire(import.meta.url)('playwright'), FPS = +(process.env.FPS || 60), [mode, ...arg] = process.argv.slice(2), W = +(process.env.W || 1920), H = Math.round(W * 9 / 16), STEP = +(process.env.STEP || 1); // STEP > 1: anteprima veloce, un fotogramma ogni STEP
 const root = fileURLToPath(new URL('..', import.meta.url)), T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: mode === 'video' ? { width: W, height: H } : { width: 320, height: 180 } });
@@ -35,14 +35,14 @@ if (mode === 'video') {
     globalThis.shoot = (i, every) => { // immagine del gioco + titoli
       for (let q = 0; q < every; q++) demo.step(1 / FPS); demo.render(); x.globalAlpha = 1; x.drawImage(renderer.domElement, 0, 0, W, H); const d = director(), t = i / FPS;
       const text = (s, px, y, size, w, a) => { x.globalAlpha = a; x.font = `${w} ${size * k}px ${F}`; x.fillStyle = '#fff6e3'; x.shadowColor = 'rgba(40,16,4,.55)'; x.shadowBlur = 30 * k; x.fillText(s, px * k, y * k); x.shadowBlur = 0; };
-      if (d.title > 0) { text('La Pesca', 118, 300, 208, 700, d.title); text('Versione 0.2, a mani nude', 130, 380, 50, 500, d.title); }
+      if (d.title > 0) { text('La Pesca', 118, 300, 208, 700, d.title); text('Versione 0.3', 130, 380, 50, 500, d.title); }
       const cp = d.cap; if (cp && d.t < cp.t1 + 0.4) { const a = Math.max(0, Math.min(1, (d.t - cp.t0) * 3, (cp.t1 + 0.4 - d.t) * 3)); x.font = `600 ${44 * k}px ${F}`; const w = x.measureText(cp.text).width / k + 96; x.globalAlpha = a * 0.84; x.fillStyle = '#0d2228'; x.beginPath(); x.roundRect((960 - w / 2) * k, 952 * k, w * k, 84 * k, 42 * k); x.fill(); x.textAlign = 'center'; text(cp.text, 960, 1010, 44, 600, a); x.textAlign = 'left'; }
       if (d.end > 0) { x.globalAlpha = d.end * 0.76; x.fillStyle = '#0d2228'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; text('La Pesca', 960, 520, 208, 700, d.end); text('Dimmi cosa vuoi cambiare ancora', 960, 620, 54, 500, d.end); x.textAlign = 'left'; }
       const black = Math.max(0, 1 - t / 0.7, 1 - (total / FPS - t) / 0.8); if (black > 0) { x.globalAlpha = black; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } return c.toDataURL('image/jpeg', 0.94).slice(23);
     };
   }, { from, W, H, total, FPS });
   let t0 = Date.now(); for (let i = from; i < to; i += STEP) { if (i === from + STEP) t0 = Date.now(); // il primo compila gli shader: non conta
-     const j = Buffer.from(await p.evaluate(([n, k]) => shoot(n, k), [i, STEP]), 'base64'); if (!ff.stdin.write(j)) await new Promise((r) => ff.stdin.once('drain', r)); if ((i - from) % 60 === 59 || process.env.VERBOSE) console.log(`${i + 1 - from}/${to - from}  ${((Date.now() - t0) / (i - from)).toFixed(0)} ms per fotogramma`); }
+     const j = Buffer.from(await p.evaluate(([n, k]) => shoot(n, k), [i, STEP]), 'base64'); if (!ff.stdin.write(j)) await new Promise((r) => ff.stdin.once('drain', r)); if ((i - from) % 120 === 119 || process.env.VERBOSE) console.log(`${i + 1 - from}/${to - from}  ${((Date.now() - t0) / (i - from)).toFixed(0)} ms per fotogramma`); }
   ff.stdin.end(); await new Promise((r) => ff.on('close', r)); console.log(`pezzo ${arg[2]} pronto: ${to - from} fotogrammi`);
 }
 await b.close(); srv.close();

@@ -47,7 +47,7 @@ export class RodView {
   constructor() {
     this.group = new THREE.Group(); // coordinate mondo
     this.fixed = new THREE.Group(); this.group.add(this.fixed); // manico e mulinello, solidali alla mano
-    this.buildHandle(); this.buildReel(); this.buildBlank();
+    this.look = ['#5a1a16', '#2c0f12', '#caa04a', '#2a2f36', '#cfa64e']; this.buildHandle(); this.buildReel(); this.buildBlank();
     this.inv = new THREE.Quaternion(); this.lo = new THREE.Vector3(); this.p = new THREE.Vector3();
   }
   buildHandle() {
@@ -69,8 +69,11 @@ export class RodView {
     this.metal = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.32 });
     const m3 = new THREE.Mesh(seat, this.metal); m3.castShadow = true; this.fixed.add(m3);
   }
+  // cambia canna: colori del fusto, delle legature e del mulinello
+  dress(look) { this.look = look; this.fixed.remove(this.reel); this.reel.traverse((o) => o.geometry?.dispose()); this.buildReel(); this.tint(); }
+  tint() { const col = this.blankGeo.attributes.color, c = new THREE.Color(), e = new THREE.Color(this.look[1]); for (let i = 0; i <= SEG; i++) { c.set(this.look[0]).lerp(e, i / SEG); if (i % 4 === 1 && i > 2) c.set(this.look[2]); for (let j = 0; j < SIDES; j++) col.setXYZ(i * SIDES + j, c.r, c.g, c.b); } col.needsUpdate = true; }
   buildReel() {
-    const Y = ROD.reelY, Z = ROD.reelZ, dark = '#2a2f36', gold = '#cfa64e', steel = '#aeb4ba';
+    const G = this.reel = new THREE.Group(); this.fixed.add(G); const Y = ROD.reelY, Z = ROD.reelZ, dark = this.look[3], gold = this.look[4], steel = '#aeb4ba';
     const S = (a = 16, b = 12) => new THREE.SphereGeometry(1, a, b);
     const body = merge([
       paint(place(box(0.011, 0.06, 0.016), 0, -0.043, Z), dark), paint(place(box(0.012, 0.007, 0.062), 0, -0.0145, Z), dark),
@@ -78,9 +81,9 @@ export class RodView {
       paint(place(cyl(0.017, 0.017, 0.044, 18), 0, Y, Z, 0, 0, Math.PI / 2), dark),
       paint(place(cyl(0.0125, 0.0125, 0.048, 18), 0, Y, Z, 0, 0, Math.PI / 2), gold),
     ]);
-    const b = new THREE.Mesh(body, this.metal); b.castShadow = true; this.fixed.add(b);
+    const b = new THREE.Mesh(body, this.metal); b.castShadow = true; G.add(b);
     // rotore + archetto (gira attorno all'asse della canna)
-    this.rotor = new THREE.Group(); this.rotor.position.set(0, Y + 0.004, Z - 0.036); this.fixed.add(this.rotor);
+    this.rotor = new THREE.Group(); this.rotor.position.set(0, Y + 0.004, Z - 0.036); G.add(this.rotor);
     const rot = merge([
       paint(place(cyl(0.0245, 0.019, 0.02, 22), 0, 0, 0, -Math.PI / 2, 0, 0), dark),
       paint(place(box(0.008, 0.01, 0.036), 0.0265, 0, -0.018), dark), paint(place(box(0.008, 0.01, 0.036), -0.0265, 0, -0.018), dark),
@@ -93,7 +96,7 @@ export class RodView {
     ]), this.metal);
     this.rotor.add(this.spool);
     // manovella (gira attorno a X)
-    this.crank = new THREE.Group(); this.crank.position.set(-0.034, Y, Z); this.fixed.add(this.crank);
+    this.crank = new THREE.Group(); this.crank.position.set(-0.034, Y, Z); G.add(this.crank);
     const R = ROD.crankR;
     this.crank.add(new THREE.Mesh(merge([
       paint(place(cyl(0.0045, 0.0045, 0.026, 10), 0.004, 0, 0, 0, 0, Math.PI / 2), steel), paint(place(cyl(0.0085, 0.0085, 0.008, 14), -0.008, 0, 0, 0, 0, Math.PI / 2), gold),

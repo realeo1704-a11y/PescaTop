@@ -3,48 +3,61 @@
 <head>
 <meta charset="utf-8">
 <title>La Pesca</title>
-<meta name="claude:search" content="Gioco di pesca 3D in italiano con grafica realistica: lago alpino, fiume, torrente e mare. Si sceglie la tecnica (galleggiante, spinning, fondo, mosca) e l'esca, si lancia e si guarda sott'acqua a 360 gradi i pesci che si avvicinano; quando uno abbocca la vista si riduce a una finestra. Bestiario di 18 specie, missioni, ora del giorno e pioggia. Per visori VR a mani nude o controller, telefono e mouse. Fishing game.">
+<meta name="claude:search" content="Gioco di pesca 3D in italiano con grafica realistica: lago alpino, fiume, torrente, mare, laguna tropicale e fiordo. Si sceglie la tecnica (galleggiante, spinning, a galla, jigging, fondo, mosca), la canna e una fra 48 esche, si lancia e si guarda sott'acqua a 360 gradi i pesci che si avvicinano; quando uno abbocca la vista si riduce a una finestra. Bestiario di 81 specie, missioni, livelli, ora del giorno e pioggia. Per visori VR a mani nude o controller, telefono e mouse. Fishing game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="description" content="La Pesca: gioco di pesca in realtà virtuale che si apre dal browser del visore.">
 <style>
 @font-face{font-family:Fredoka;font-weight:500;src:url(assets/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:600;src:url(assets/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:700;src:url(assets/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
-:root{--night:#0d2228;--cream:#fff6e3;--gold:#ffc65c;--coral:#ff6a4d}
+:root{--night:#0b2329;--glass:linear-gradient(180deg,rgba(32,82,91,.80),rgba(10,32,39,.86));--line:rgba(140,200,194,.42);--cream:#fff6e3;--dim:rgba(255,246,227,.74);--gold:#ffc65c;--coral:#ff6a4d;--ease:cubic-bezier(.2,.9,.25,1.12)}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#26414a;color:var(--cream);font:500 17px/1.4 Fredoka,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 [hidden]{display:none!important}
-button{font:600 19px/1 Fredoka,"Trebuchet MS",sans-serif;border:0;border-radius:99px;min-height:54px;padding:0 28px;cursor:pointer;background:var(--gold);color:#3a2205;touch-action:manipulation}
+button{font:700 19px/1 Fredoka,"Trebuchet MS",sans-serif;border:0;border-radius:99px;min-height:56px;padding:0 28px;cursor:pointer;color:#33200a;background:linear-gradient(180deg,#ffe0a0,#ffbd45);touch-action:manipulation;transition:transform .22s var(--ease),filter .2s}
+button:active{transform:scale(.94)}
+button:hover{filter:brightness(1.06)}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-button.quiet{background:rgba(13,34,40,.62);color:var(--cream)}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:20px;padding:max(28px,6vh) max(24px,6vw);background:linear-gradient(180deg,rgba(13,34,40,.42),rgba(13,34,40,0) 45%,rgba(13,34,40,.55))}
-h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--cream);text-shadow:0 3px 24px rgba(60,20,0,.45)}
+.glass,button.quiet{background:var(--glass);border:2px solid var(--line);color:var(--cream);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@keyframes su{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:20px;padding:max(28px,6vh) max(24px,6vw);background:linear-gradient(180deg,rgba(8,28,34,.52),rgba(8,28,34,0) 45%,rgba(8,28,34,.62))}
+#menu>*{animation:su .7s var(--ease) both}#menu>*+*{animation-delay:.12s}
+h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--cream);text-shadow:0 3px 24px rgba(4,30,40,.5)}
 #menu p{max-width:34ch;margin-top:14px;font-size:clamp(17px,2.2vw,21px);text-shadow:0 1px 10px rgba(0,0,0,.6)}
 .row{display:flex;flex-wrap:wrap;gap:12px}
-#load{font-weight:600}#load span{display:block;width:220px;height:10px;margin-top:12px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}#fill{display:block;height:100%;width:8%;background:var(--gold);transition:width .3s}
-#bar{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,520px);padding:13px 20px;border-radius:22px;background:rgba(13,34,40,.8);text-align:center;pointer-events:none;border:2px solid rgba(255,214,140,.4)}
+#me{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding:10px 20px 10px 10px;border-radius:99px;width:max-content;max-width:100%}
+#ring{--k:0;width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:22px;background:radial-gradient(circle closest-side,#12343c 76%,transparent 78%),conic-gradient(var(--gold) calc(var(--k)*1%),rgba(255,255,255,.18) 0)}
+#me b{display:block;font-weight:700;line-height:1.15}#me span{font-size:15px;color:var(--dim)}
+#load{font-weight:600}#load span{display:block;width:240px;height:10px;margin-top:12px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}#fill{display:block;height:100%;width:8%;border-radius:9px;background:var(--gold);transition:width .5s var(--ease)}
+#bar{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;min-width:180px;max-width:min(92vw,520px);padding:12px 24px;border-radius:26px;text-align:center;pointer-events:none;transition:border-color .25s;animation:su .3s var(--ease)}
+#bar.fight{width:min(92vw,520px)}
 #bar.hot{border-color:var(--coral)}
-#bar b{display:block;font-weight:700;font-size:24px;color:var(--gold)}#bar b:empty,#bar span:empty,#bar em:empty{display:none}
-#bar.hot b{color:#ffd9cf}
-#bar div{height:14px;border-radius:9px;margin-top:9px;background:rgba(255,255,255,.15);overflow:hidden}
-#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fe0b4,#ffc65c 55%,#ff6a4d 85%);background-size:min(82vw,476px) 100%}
+#bar b{display:block;font-weight:700;font-size:23px;color:var(--gold);transition:color .2s}#bar b:empty,#bar span:empty,#bar em:empty{display:none}
+#bar.hot b{color:#ffd2c6}
+#bar div{height:16px;border-radius:9px;margin-top:9px;background:rgba(255,255,255,.15);overflow:hidden}
+#bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);transition:transform .16s linear;background:linear-gradient(90deg,#6be6ad,#ffc65c 55%,#ff6a4d 85%)}
 #bar em{font-style:normal;font-weight:600;display:block;margin-top:4px}
 #pad{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;align-items:flex-end}
-#act{width:136px;height:136px;padding:0 8px;font-size:21px;box-shadow:0 6px 0 #b9812a;touch-action:none}
-#act:active{transform:translateY(4px);box-shadow:0 2px 0 #b9812a}
-#act.hot{background:var(--coral);color:#fff;box-shadow:0 6px 0 #a83420}
-#lake{background:#7fd4e0;color:#0c3238}
-#kit{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(92px,calc(env(safe-area-inset-bottom) + 66px))}
-#back{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom))}
+#act{width:132px;height:132px;padding:0 8px;font-size:21px;box-shadow:0 0 0 7px rgba(255,214,140,.22),0 10px 26px rgba(4,24,30,.4);touch-action:none}
+#act:active{transform:scale(.92);box-shadow:0 0 0 13px rgba(255,214,140,.28),0 6px 16px rgba(4,24,30,.4)}
+#act.hot{background:linear-gradient(180deg,#ff9a7c,#f04a2c);color:#fff;box-shadow:0 0 0 9px rgba(255,106,77,.32);animation:pulse .42s ease-in-out infinite}
+#lake{background:linear-gradient(180deg,#a8ecf2,#3fb6c8);color:#0a2e36}
+#kit,#back{position:fixed;left:max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;padding:0 22px 0 18px}
+#kit svg,#back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#kit{bottom:max(94px,calc(env(safe-area-inset-bottom) + 68px))}
+#back{bottom:max(26px,env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <div id="menu">
-  <div><h1>La Pesca</h1><p>Quattro luoghi, quattro tecniche e diciotto pesci da scoprire, sopra e sotto il pelo dell'acqua.</p></div>
+  <div><h1>La Pesca</h1><p>Sei luoghi, 48 esche e 81 pesci da scoprire, sopra e sotto il pelo dell'acqua.</p></div>
   <div>
     <p id="load">Preparo l'acqua…<span><i id="fill"></i></span></p>
+    <div id="me" class="glass" hidden><div id="ring">1</div><div><b></b><span></span></div></div>
     <div class="row" id="go" hidden>
       <button id="vr" hidden>Entra in VR</button>
       <button id="play">Gioca qui</button>
@@ -52,10 +65,10 @@ h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--
     </div>
   </div>
 </div>
-<div id="bar" hidden><b></b><span></span><div><i></i></div><em></em></div>
+<div id="bar" class="glass" hidden><b></b><span></span><div><i></i></div><em></em></div>
 <div id="pad" hidden><button id="lake" hidden>Libera</button><button id="act">Lancia</button></div>
-<button id="kit" class="quiet" hidden>Attrezzatura</button>
-<button id="back" class="quiet" hidden>Menu</button>
+<button id="kit" class="quiet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v10a5 5 0 0 1-10 0l3 2M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg><span>Attrezzatura</span></button>
+<button id="back" class="quiet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 10v10h12V10"/></svg><span>Menu</span></button>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

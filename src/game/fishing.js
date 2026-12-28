@@ -5,15 +5,15 @@ import { ROD, LINE } from '../core/config.js';
 import { rand, clamp, damp, lerp } from '../core/noise.js';
 import { RodPhysics } from './rod.js';
 import { School } from './school.js';
-import { BAITS } from './tackle.js';
+import { BAITS, RODS, taste } from './tackle.js';
 
-const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), UP = new THREE.Vector3(0, 1, 0), wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), SUB = 1 / 120;
+const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), UP = new THREE.Vector3(0, 1, 0), wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), SUB = 1 / 120, ACTIVE = { spinning: 1, superficie: 1, jigging: 1 }; // tecniche in cui l'esca va mossa
 
 export class Fishing {
   // env: { waveHeight(x,z,t), h(x,z) quota del fondo, ground(x,z), flow:{x,z}, spot, time, rain, cooler:{x,y,z} }
   constructor(env, emit) {
     this.env = env; this.emit = emit || (() => {}); this.rod = new RodPhysics(); this.school = new School(env); this.t = 0; this.state = 'idle'; this.stateT = 0; this.bait = 'verme'; this.lure = { pos: new THREE.Vector3(0, 2, -1), vel: V() }; this.top = V(); this.topV = 0;
-    this.L = LINE.hang; this.pull = V(); this.tension = 0; this.slack = 0; this.overload = 0; this.slackT = 0; this.fish = null; this.crank = { on: false, angle: 0, last: 0 }; this.payout = 0; this.reelRate = 0; this.speed = 0; this.dip = 0; this.prev = null; this.peak = V(); this.peakT = 9; this.forced = null; this.clickAcc = 0; this.tug = 0; this.moved = 9; this.wind = 0; this.fwdPeak = 0;
+    this.L = LINE.hang; this.pull = V(); this.tension = 0; this.slack = 0; this.overload = 0; this.slackT = 0; this.fish = null; this.crank = { on: false, angle: 0, last: 0 }; this.payout = 0; this.reelRate = 0; this.speed = 0; this.dip = 0; this.prev = null; this.peak = V(); this.peakT = 9; this.forced = null; this.clickAcc = 0; this.tug = 0; this.moved = 9; this.wind = 0; this.fwdPeak = 0; this.gear = RODS.classica; this.pe = 0; this.popT = 9; this.ja = 0; this.surge = 0; this.vy = 0;
   }
   get tech() { return BAITS[this.bait].tech; }
   get inWater() { return this.state === 'fishing' || this.state === 'fighting'; }
@@ -32,7 +32,7 @@ export class Fishing {
     const C = this.crank, ctr = a.set(ROD.crankX * (rig.mirror || 1), ROD.reelY, ROD.reelZ).applyQuaternion(quat).add(pos), v = b.copy(off).sub(ctr), busy = this.state === 'held' || this.state === 'landed' || this.state === 'dropped' || rig.rodHeld === false;
     if (!C.on && rig.offGrab && !busy && v.length() < (rig.tracked ? 0.15 : 0.17) && !this.grabUsed) { C.on = true; C.last = null; this.emit('crankOn'); } if (!rig.offGrab || busy) { C.on = false; if (!rig.offGrab) this.grabUsed = false; } let turn = 0;
     if (C.on) { const y = v.dot(c.set(0, 1, 0).applyQuaternion(quat)), z = v.dot(c.set(0, 0, 1).applyQuaternion(quat)); if (Math.hypot(y, z) > 0.012) { const ang = Math.atan2(z, y); if (C.last !== null) { const d = wrap(ang - C.last); C.angle += d; turn = Math.abs(d); } else C.angle = ang; C.last = ang; } if (v.length() > (rig.tracked ? 0.30 : 0.42)) C.on = false; }
-    turn = Math.min(turn, 26 * dt); const m = turn / (2 * Math.PI) * LINE.perTurn; this.reelRate = Math.max(this.reelRate, m / dt); this.clickAcc += turn; if (this.clickAcc > 0.75) { this.clickAcc = 0; this.emit('click', { load: this.tension / LINE.breakN }); } return m;
+    turn = Math.min(turn, 26 * dt); const m = turn / (2 * Math.PI) * LINE.perTurn * this.gear.reel; this.reelRate = Math.max(this.reelRate, m / dt); this.clickAcc += turn; if (this.clickAcc > 0.75) { this.clickAcc = 0; this.emit('click', { load: this.tension / LINE.breakN }); } return m;
   }
 
   step(dt, pos, quat, off, rig) {
@@ -44,7 +44,7 @@ export class Fishing {
         L.vel.y -= 9.81 * dt; L.vel.addScaledVector(L.vel, -0.0135 * L.vel.length() * dt); L.pos.addScaledVector(L.vel, dt); const wy = this.env.waveHeight(L.pos.x, L.pos.z, this.t), g = this.env.h(L.pos.x, L.pos.z);
         if (g > 0.05 && L.pos.y < g || L.pos.y <= wy + 0.02) {
           if (g > -0.25) { this.emit('land'); this.go('idle'); break; } this.L = tip.distanceTo(L.pos) + 0.35; L.vel.set(0, 0, 0); this.top.copy(L.pos); this.topV = -0.7; L.pos.y = wy - 0.02; this.go('fishing'); this.fish = null; this.speed = 0; this.moved = 9; this.nib = 0; this.entry = L.pos.clone();
-          const E = this.env; this.school.populate(a.set(L.pos.x, Math.max(g + 0.4, -BAITS[this.bait].deep), L.pos.z).clone(), E.spot, E.time, E.rain, this.forced); this.emit('plop', { pos: L.pos.clone(), dist: Math.hypot(L.pos.x - pos.x, L.pos.z - pos.z) });
+          const E = this.env; this.school.populate(a.set(L.pos.x, Math.max(g + 0.4, -BAITS[this.bait].deep), L.pos.z).clone(), E.spot, E.time, E.rain, this.forced, this.bait); this.pe = 0; this.popT = 9; this.ja = 0; this.surge = 0; this.lift = 0; this.tipS = tip.y; this.emit('plop', { pos: L.pos.clone(), dist: Math.hypot(L.pos.x - pos.x, L.pos.z - pos.z) });
         } break; }
       case 'fishing': this.fishing(dt, pos, tip, reeled); break;
       case 'fighting': this.fighting(dt, pos, tip, reeled, rig); break;
@@ -67,34 +67,40 @@ export class Fishing {
 
   launch(rig) {
     const v = this.peak, sp = v.length(), look = c.copy(rig.headFwd).setY(0).normalize(); if (sp < 2.6) { this.go('idle'); this.emit('weak'); return; } const dir = b.copy(v).normalize(); if (dir.dot(look) < 0) dir.copy(look); dir.lerp(look, 0.45).normalize();
-    const speed = (4.5 + 11.5 * (1 - Math.exp(-(sp - 2.6) / 16))) * (this.env.spot.cast || 1), el = this.env.spot.cast ? 0.5 : 0.6; this.lure.vel.copy(dir).multiplyScalar(speed * Math.cos(el)).setY(speed * Math.sin(el)); this.go('flying'); this.emit('cast', { speed, tip: sp });
+    const speed = (4.5 + 11.5 * (1 - Math.exp(-(sp - 2.6) / 16))) * (this.env.spot.cast || 1) * this.gear.cast, el = this.env.spot.cast ? 0.5 : 0.6; this.lure.vel.copy(dir).multiplyScalar(speed * Math.cos(el)).setY(speed * Math.sin(el)); this.go('flying'); this.emit('cast', { speed, tip: sp });
   }
 
   /* ---------- esca in acqua ---------- */
   fishing(dt, pos, tip, reeled) {
     const L = this.lure, E = this.env, Bt = BAITS[this.bait], T = Bt.tech, wy = E.waveHeight(L.pos.x, L.pos.z, this.t), bed = E.h(L.pos.x, L.pos.z), F = this.fish, bite = F?.mode === 'bite', ox = L.pos.x, oz = L.pos.z; this.L = Math.max(0.8, this.L - reeled);
-    const dr = { galleggiante: 0.45, spinning: 0.12, fondo: 0, mosca: 0.8 }[T]; if (!bite && bed < -0.5) { L.pos.x += E.flow.x * dr * dt; L.pos.z += E.flow.z * dr * dt; if (T !== 'spinning') this.L = Math.max(this.L, Math.min(tip.distanceTo(L.pos), this.L + 0.5 * dt)); }
+    const dr = { galleggiante: 0.45, spinning: 0.12, superficie: 0.4, jigging: 0, fondo: 0, mosca: 0.8 }[T], act = ACTIVE[T], y0 = L.pos.y; if (!bite && bed < -0.5) { L.pos.x += E.flow.x * dr * dt; L.pos.z += E.flow.z * dr * dt; if (!act) this.L = Math.max(this.L, Math.min(tip.distanceTo(L.pos), this.L + 0.5 * dt)); }
     a.copy(L.pos).sub(tip); const d = a.length(), over = d - this.L; let mv = 0; if (over > 0 && !bite) { a.setY(0); const hz = a.length(); a.divideScalar(hz || 1); mv = Math.min(over * 1.05, 9 * dt, hz); L.pos.x -= a.x * mv; L.pos.z -= a.z * mv; if (mv > 0 && T !== 'fondo') { this.wake = (this.wake || 0) + mv; if (this.wake > 0.9 && L.pos.y > -0.5) { this.wake = 0; this.emit('ripple', { pos: L.pos.clone(), amp: 0.3 }); } } }
+    // colpetti di canna: a galla fanno schizzare l'esca, che scatta in avanti e poi si ferma
+    const rv = this.rod.rigidVel, back = -rv.dot(a.copy(L.pos).sub(tip).setY(0).normalize()); this.popT += dt; this.pe = Math.max(0, this.pe - dt * 0.42);
+    if (T === 'superficie' && !bite && this.stateT > 0.7 && this.popT > 0.32 && (back > 0.75 || rv.y > 0.9)) { this.popT = 0; this.pe = Math.min(1.25, this.pe + 0.55); this.surge = 1.5; this.emit('pop', { pos: L.pos.clone(), size: 0.12 + Math.min(0.14, Math.max(back, rv.y) * 0.03) }); }
+    if (this.surge > 0.02 && !bite) { a.copy(tip).sub(L.pos).setY(0).normalize(); const s = this.surge * dt; L.pos.x += a.x * s; L.pos.z += a.z * s; this.L = Math.max(0.8, this.L - s * 0.8); mv += s; } this.surge = damp(this.surge, 0, 0.14, dt);
     this.speed = damp(this.speed, mv / dt, 0.16, dt); this.moved = this.speed > 0.2 ? 0 : this.moved + dt;
     // quota dell'esca secondo la tecnica
-    let y = L.pos.y; if (T === 'galleggiante') y = Math.max(y - 0.7 * dt, Math.max(bed + 0.2, wy - Bt.deep)); else if (T === 'fondo') { y = y - Bt.sink * dt + (this.speed > 0.6 ? this.speed * 0.6 * dt : 0); } else if (T === 'mosca') { y = Bt.sink ? damp(y, wy - Bt.deep, 1.2, dt) : wy - 0.004; } else { const k = clamp(this.speed / ((Bt.vel[0] + Bt.vel[1]) / 2)); y += (-Bt.sink * (1 - k) + clamp((-Bt.run - y) * 0.9, -0.4, 0.5) * k) * dt; } L.pos.y = clamp(y, bed + 0.03, wy - 0.004); if (bite) L.pos.y = Math.max(bed + 0.05, L.pos.y - 0.25 * dt);
+    let y = L.pos.y; if (T === 'galleggiante') y = Math.max(y - 0.7 * dt, Math.max(bed + 0.2, wy - Bt.deep)); else if (T === 'fondo') { y = y - Bt.sink * dt + (this.speed > 0.6 ? this.speed * 0.6 * dt : 0); } else if (T === 'superficie') y = wy - 0.006; else if (T === 'jigging') { // il jig segue la punta della canna: sale di scatto, scende sfarfallando
+      this.tipS = damp(this.tipS, tip.y, 1.1, dt); this.lift = Math.max(0, this.lift + reeled * 0.8 - 0.35 * dt); const want = bed + 0.10 + this.lift + Math.max(0, (tip.y - this.tipS) * 1.7 + 0.25); y = want > y ? Math.min(want, y + 2.6 * dt) : Math.max(want, y - Bt.sink * dt); y = Math.min(y, wy - 0.4);
+    } else if (T === 'mosca') { y = Bt.sink ? damp(y, wy - Bt.deep, 1.2, dt) : wy - 0.004; } else { const k = clamp(this.speed / ((Bt.vel[0] + Bt.vel[1]) / 2)); y += (-Bt.sink * (1 - k) + clamp((-Bt.run - y) * 0.9, -0.4, 0.5) * k) * dt; } L.pos.y = clamp(y, bed + 0.03, wy - 0.004); this.vy = damp(this.vy, (L.pos.y - y0) / dt, 0.05, dt); this.ja = damp(this.ja, Math.abs(this.vy) > 0.2 ? 1 : 0, 0.7, dt); if (bite) L.pos.y = Math.max(bed + 0.05, L.pos.y - 0.25 * dt);
     this.slack = damp(this.slack, clamp((this.L - d) * 0.5 + 0.05 * Math.min(1, d / 10), 0, 1.6), 0.35, dt);
     // il galleggiante segue l'esca restando a galla; affonda all'abboccata
     let tgt = wy - 0.012; if (bite) tgt = wy - 0.42; else tgt -= this.dip; this.dip = damp(this.dip, 0, 0.13, dt); this.top.x = L.pos.x; this.top.z = L.pos.z; this.topV += ((tgt - this.top.y) * 90 - this.topV * 9) * dt; this.top.y += this.topV * dt;
     // la canna "sente" l'esca: vibrazione dell'artificiale, piccoli colpi dei pesci
-    let N = clamp(over * 5, 0, 4); if (T === 'spinning' && this.speed > 0.15) N += 1.2 + Math.sin(this.t * 60) * 0.5 * Math.min(1, this.speed); if (T === 'fondo' && !bite) N += 1.6; if (bite) N += 5 + 5 * Math.max(0, Math.sin(F.t * 17)); N += this.tug * 6; this.tug = damp(this.tug, 0, 0.08, dt); this.tension = damp(this.tension, N, 0.05, dt); this.pull.copy(L.pos).sub(tip).normalize().multiplyScalar(N);
+    let N = clamp(over * 5, 0, 4); if (T === 'jigging') N += 1.4 + Math.max(0, this.vy) * 2.2; if (T === 'spinning' && this.speed > 0.15) N += 1.2 + Math.sin(this.t * 60) * 0.5 * Math.min(1, this.speed); if (T === 'fondo' && !bite) N += 1.6; if (bite) N += 5 + 5 * Math.max(0, Math.sin(F.t * 17)); N += this.tug * 6; this.tug = damp(this.tug, 0, 0.08, dt); this.tension = damp(this.tension, N, 0.05, dt); this.pull.copy(L.pos).sub(tip).normalize().multiplyScalar(N);
     if (Math.hypot(L.pos.x - pos.x, L.pos.z - pos.z) < 2.3 && this.stateT > 0.6 && !bite || bed > -0.12) { this.fish = null; this.school.clear(); this.go('idle'); this.L = Math.min(this.L, d); this.emit('lineIn'); return; }
     // ferrata: colpo di canna verso l'alto o all'indietro
-    const rv = this.rod.rigidVel, back = -rv.dot(a.copy(L.pos).sub(tip).setY(0).normalize()); if (rv.y > 1.7 || back > 2.2) { if (bite) this.hook(tip); else if (T !== 'spinning' && T !== 'mosca' && !this.jerk) { this.jerk = 1; const near = this.school.fish.some((f) => f.mode === 'follow' && f.pos.distanceTo(L.pos) < 1.2); if (near) { this.school.scare(L.pos, 3); this.emit('early'); } } } else if (rv.y < 0.5) this.jerk = 0;
+    if (rv.y > 1.7 || back > 2.2) { if (bite) this.hook(tip); else if (!act && T !== 'mosca' && !this.jerk) { this.jerk = 1; const near = this.school.fish.some((f) => f.mode === 'follow' && f.pos.distanceTo(L.pos) < 1.2); if (near) { this.school.scare(L.pos, 3); this.emit('early'); } } } else if (rv.y < 0.5) this.jerk = 0;
   }
   // Quanto è attraente l'esca in questo momento (0..1), secondo la tecnica
   action() {
-    const Bt = BAITS[this.bait], v = this.speed, fresh = clamp(this.stateT / 1.3); let k; if (Bt.tech === 'spinning') { const [lo, hi] = Bt.vel; k = v < lo ? v / lo : v > hi ? clamp(1 - (v - hi) / 1.2) : 1; if (v < lo && this.moved > 0 && this.moved < 1.6) k = Math.max(k, 0.85); } else if (Bt.tech === 'fondo') k = v < 0.12 && this.lure.pos.y < this.env.h(this.lure.pos.x, this.lure.pos.z) + 0.25 ? 1 : 0.1; else k = v < 0.15 ? 1 : clamp(1 - (v - 0.15) / 0.5); if (Bt.tech === 'galleggiante' && this.moved > 0.2 && this.moved < 2) k *= 1.12; return k * fresh;
+    const Bt = BAITS[this.bait], v = this.speed, fresh = clamp(this.stateT / 1.3); let k; if (Bt.tech === 'spinning') { const [lo, hi] = Bt.vel; k = v < lo ? v / lo : v > hi ? clamp(1 - (v - hi) / 1.2) : 1; if (v < lo && this.moved > 0 && this.moved < 1.6) k = Math.max(k, 0.85); } else if (Bt.tech === 'superficie') k = Math.max(this.pe > 0.18 ? 1 : 0.12, v > 0.25 && v < 1.6 ? 0.5 : 0); else if (Bt.tech === 'jigging') k = clamp(this.ja * 1.7, 0.12, 1); else if (Bt.tech === 'fondo') k = v < 0.12 && this.lure.pos.y < this.env.h(this.lure.pos.x, this.lure.pos.z) + 0.25 ? 1 : 0.1; else k = v < 0.15 ? 1 : clamp(1 - (v - 0.15) / 0.5); if (Bt.tech === 'galleggiante' && this.moved > 0.2 && this.moved < 2) k *= 1.12; return k * fresh;
   }
   swim(dt) { // comportamento dei pesci, una volta per fotogramma
-    const L = this.lure, id = this.bait, F = this.fish, bait = this.bt ||= { pos: V() }; bait.pos.copy(L.pos); bait.action = this.act = this.action(); bait.speed = this.speed; bait.live = !F; bait.like = (f) => f.species.like[id] || 0; const hit = this.school.update(dt, bait); this.near = this.school.closest;
+    const L = this.lure, id = this.bait, F = this.fish, bait = this.bt ||= { pos: V() }; bait.pos.copy(L.pos); bait.action = this.act = this.action(); bait.speed = this.speed; bait.live = !F; bait.like = (f) => taste(f.species, id); const hit = this.school.update(dt, bait); this.near = this.school.closest;
     if (F) { if (F.t > 1.75) { F.mode = 'flee'; F.t0 = F.t; F.interest = 0; F.star = false; this.fish = null; this.school.scare(L.pos, 1.8); this.emit('missed'); } return; }
-    const n = this.near, T = this.tech; if (n && n.interest > 0.62 && n.pos.distanceTo(L.pos) < 0.45 + n.length * 0.6 && T !== 'spinning') { this.nib -= dt; if (this.nib <= 0) { this.nib = rand(0.7, 1.3); this.dip = 0.07; this.tug = 1; this.emit('nibble', { pos: this.top.clone() }); } }
+    const n = this.near, T = this.tech; if (n && n.interest > 0.62 && n.pos.distanceTo(L.pos) < 0.45 + n.length * 0.6 && !ACTIVE[T]) { this.nib -= dt; if (this.nib <= 0) { this.nib = rand(0.7, 1.3); this.dip = 0.07; this.tug = 1; this.emit('nibble', { pos: this.top.clone() }); } }
     if (hit) { this.fish = hit; hit.t = 0; this.emit('bite', { pos: L.pos.clone(), fish: hit }); }
   }
 
@@ -103,9 +109,9 @@ export class Fishing {
     const F = this.fish; F.mode = 'hooked'; F.act = 'run'; F.sta = F.stamina; F.t = 0; F.runT = rand(1.8, 2.8); F.side = rand() < 0.5 ? -1 : 1; F.pos.copy(this.lure.pos); F.vy = 0; F.air = false; F.jumpIn = rand(2.2, 4.5); this.L = tip.distanceTo(F.pos) - 0.8; this.overload = 0; this.slackT = 0; this.school.scare(F.pos, 7); this.go('fighting'); this.emit('strike', { pos: a.copy(F.pos).setY(0).clone(), fish: F });
   }
   fighting(dt, pos, tip, reeled, rig) {
-    const F = this.fish, E = this.env, Bk = LINE.breakN, sf = clamp(F.sta / F.stamina); F.t += dt; this.L = Math.max(1.2, this.L - reeled); a.copy(F.pos).sub(tip); const d = a.length(), ext = d - this.L; let T = clamp(ext * LINE.stiffness, 0, Bk * 1.35); const dragT = Bk * LINE.drag;
+    const F = this.fish, E = this.env, Pw = this.gear.power, Bk = LINE.breakN * Pw, sf = clamp(F.sta / F.stamina); F.t += dt; this.L = Math.max(1.2, this.L - reeled); a.copy(F.pos).sub(tip); const d = a.length(), ext = d - this.L; let T = clamp(ext * LINE.stiffness, 0, Bk * 1.35); const dragT = Bk * LINE.drag;
     if (T > dragT) { const out = (T - dragT) / LINE.stiffness * Math.min(1, (this.reelRate > 0.25 ? 2.2 : 9) * dt); this.L += out; this.payout = Math.max(this.payout, out / dt); }
-    this.tension = damp(this.tension, T, 0.05, dt); a.normalize(); this.pull.copy(a).multiplyScalar(Math.min(T, 34)); this.slack = damp(this.slack, clamp(-ext * 0.5, 0, 1.2), 0.2, dt); this.overload = clamp(this.overload + (T > Bk * 0.97 ? dt : -dt * 1.2), 0, 1); if (this.overload > 0.62) { this.lose('snap'); return; } this.slackT = T < 1.2 && !F.air ? this.slackT + dt : 0; if (this.slackT > 3.2 && sf > 0.15) { this.lose('unhook'); return; }
+    this.tension = damp(this.tension, T / Pw, 0.05, dt); a.normalize(); this.pull.copy(a).multiplyScalar(Math.min(T / Pw, 34)); this.slack = damp(this.slack, clamp(-ext * 0.5, 0, 1.2), 0.2, dt); this.overload = clamp(this.overload + (T > Bk * 0.97 ? dt : -dt * 1.2), 0, 1); if (this.overload > 0.62) { this.lose('snap'); return; } this.slackT = T < 1.2 && !F.air ? this.slackT + dt : 0; if (this.slackT > 3.2 && sf > 0.15) { this.lose('unhook'); return; }
     F.sta = clamp(F.sta - dt * (T > 2 ? 1.4 + T * 0.22 : -1.0), 0, F.stamina);
     if (F.t > F.runT) { F.t = 0; if (F.act === 'run') { F.act = 'rest'; F.runT = rand(1.6, 3.0) * (1.4 - sf * 0.5); } else { F.act = 'run'; F.runT = rand(1.2, 2.9) * (0.5 + sf * 0.7); F.side = rand() < 0.62 ? -F.side : F.side; if (sf > 0.2) this.emit('run', { pos: F.pos.clone() }); } }
     const run = F.act === 'run', hx = F.pos.x - pos.x, hz = F.pos.z - pos.z, hd = Math.hypot(hx, hz) || 0.01; b.set(hx / hd, 0, hz / hd); const lat = F.side * (run ? 0.85 : 0.5) * (0.6 + 0.4 * Math.sin(this.t * 1.3)); c.set(b.x + b.z * lat, 0, b.z - b.x * lat).normalize();

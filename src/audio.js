@@ -59,6 +59,7 @@ export class Sound {
       case 'bail': this.noise(t, { dur: 0.03, f0: 3200, q: 3, g: 0.12 }); this.tone(t, { f0: 1500, dur: 0.03, g: 0.05, type: 'square' }); break;
       case 'cast': this.noise(t, { dur: 0.34, f0: 500, f1: 2600, q: 1.3, g: 0.34, a: 0.05 }); this.noise(t + 0.08, { dur: 1.1, f0: 5200, f1: 2400, q: 5, g: 0.045, a: 0.1, curve: 2 }); break;
       case 'plop': this.tone(t, { f0: 760, f1: 170, dur: 0.13, g: 0.26 * far, pan: p, wet: 0.35 }); this.noise(t, { dur: 0.2, f0: 1700, f1: 500, q: 0.8, g: 0.16 * far, pan: p, wet: 0.3 }); this.tone(t + 0.09, { f0: 420, f1: 900, dur: 0.07, g: 0.07 * far, pan: p }); break;
+      case 'pop': this.tone(t, { f0: 170, f1: 620, dur: 0.09, g: 0.30, pan: p, wet: 0.3 }); this.noise(t + 0.02, { dur: 0.16, f0: 1500, f1: 600, q: 0.7, g: 0.16, pan: p, wet: 0.3 }); break;
       case 'nibble': this.tone(t, { f0: 520, f1: 880, dur: 0.06, g: 0.12, pan: p }); this.pluck(t, 81, 0.07, p, this.sfx, 0.4); break;
       case 'bite': this.tone(t, { f0: 420, f1: 110, dur: 0.24, g: 0.32, pan: p, wet: 0.3 }); this.noise(t, { dur: 0.25, f0: 900, f1: 300, g: 0.2, pan: p }); [74, 81, 86].forEach((n, i) => this.pluck(t + i * 0.07, n, 0.17, 0, this.sfx, 0.7)); break;
       case 'strike': this.noise(t, { dur: 0.2, f0: 700, f1: 3400, q: 1.2, g: 0.32, a: 0.02 }); this.tone(t, { f0: 160, f1: 60, dur: 0.22, g: 0.4 }); [62, 69, 74, 78].forEach((n, i) => this.pluck(t + 0.05 + i * 0.05, n, 0.16, 0, this.sfx, 0.9)); break;

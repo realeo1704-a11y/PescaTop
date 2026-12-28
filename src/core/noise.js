@@ -22,6 +22,18 @@ export const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); ret
 // Avvicinamento esponenziale, indipendente dal frame rate.
 export const damp = (a, b, tau, dt) => b + (a - b) * Math.exp(-dt / Math.max(1e-5, tau));
 
+// Molla smorzata: parte e si ferma con dolcezza, senza scatti. z < 1: rimbalza appena
+export class Spring {
+  constructor(x = 0, w = 12, z = 1) { this.x = x; this.v = 0; this.w = w; this.z = z; }
+  to(t, dt, w = this.w) {
+    if (this.z >= 1) { const d = this.x - t, k = this.v + w * d, e = Math.exp(-w * dt); this.x = t + (d + k * dt) * e; this.v = (this.v - w * k * dt) * e; } else { const n = Math.max(1, Math.ceil(dt * 200)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (w * w * (t - this.x) - 2 * this.z * w * this.v) * h; this.x += this.v * h; } }
+    return this.x;
+  }
+  set(x) { this.x = x; this.v = 0; return x; }
+}
+// La stessa molla per punti nello spazio
+export function springTo(p, v, t, w, dt) { const e = Math.exp(-w * dt); for (const a of ['x', 'y', 'z']) { const d = p[a] - t[a], k = v[a] + w * d; p[a] = t[a] + (d + k * dt) * e; v[a] = (v[a] - w * k * dt) * e; } return p; }
+
 export function makeNoise(seed) {
   const rng = makeRng(seed);
   const perm = new Uint8Array(512);

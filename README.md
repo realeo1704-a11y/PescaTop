@@ -2,7 +2,7 @@
 
 Gioco di pesca in realtà virtuale. Si apre dal browser del visore (Meta Quest, Pico e simili): niente PC, niente installazione. Si gioca a mani nude o con i controller, e anche da telefono e computer con comandi semplificati.
 
-Versione 0.2: quattro luoghi, quattro tecniche, quindici esche, diciotto pesci.
+Versione 0.3: 6 luoghi, 6 tecniche, 48 esche, 7 canne, 81 pesci e 32 missioni.
 
 ## Come si gioca col visore
 
@@ -13,12 +13,12 @@ Versione 0.2: quattro luoghi, quattro tecniche, quindici esche, diciotto pesci.
 | Girare il mulinello | Pizzica la manovella con la sinistra e falla girare | Prendila con grip o grilletto e falla girare |
 | Ferrare | Alza la canna di scatto quando un pesce abbocca | Uguale |
 | Tenere o liberare | Tocca «Tieni» o «Libera» con l'indice, oppure prendi il pesce in mano e lascialo sulla cassetta o altrove | Uguale, col controller sinistro |
-| Menù | Guarda il palmo sinistro, tocca le voci con l'indice destro | Gira verso di te il palmo sinistro, scegli col raggio destro e il grilletto |
+| Menù | Guarda il palmo sinistro: si apre appoggiato alla mano. Tocca le voci con l'indice destro | Gira verso di te il palmo sinistro, scegli col raggio destro e il grilletto |
 | Spostarsi | Indica un punto col dito e resta fermo un attimo | Levetta sinistra in avanti, punta, lascia |
 
 Quando l'esca è in acqua ti ritrovi sott'acqua, con i pesci tutto attorno a 360 gradi. All'abboccata la vista si restringe in una finestra in alto a sinistra e rivedi la canna. Se il pesce tira smetti di girare; quando riposa recupera. Barra rossa troppo a lungo: il filo si spezza.
 
-Con i controller la levetta destra regola l'inclinazione della canna e quella sinistra ti fa girare. Nelle opzioni del menù si scambia la mano della canna.
+Con i controller la levetta destra regola l'inclinazione della canna e quella sinistra ti fa girare. Nelle opzioni del menù si scambia la mano della canna, si spengono musica, suoni e vibrazione e si ingrandisce il menù.
 
 Telefono: un pulsante che cambia funzione, «Attrezzatura» per il menù, trascina per guardarti attorno, doppio tocco sul terreno per spostarti. Computer: mouse o Spazio, `M` menù, `T` tieni, `L` libera.
 
@@ -33,12 +33,16 @@ Per costruirla servono gli strumenti ufficiali Android, senza Gradle: vedi l'ini
 
 ## Tecniche, esche, luoghi
 
-- **Galleggiante** (verme, mais, pane, gambero): l'esca va tenuta ferma.
-- **Spinning** (cucchiaino, minnow, silicone): l'esca va mossa, ognuna ha la sua velocità.
-- **Fondo** (lombricone, boilie, sardina): per i pesci grossi, serve pazienza.
-- **Mosca** (mosca secca, ninfa): alla deriva, per trote e temoli.
+- **Galleggiante** (verme, mais, pane, gambero, ciliegia…): l'esca va tenuta ferma.
+- **Spinning** (cucchiaino, minnow, silicone, swimbait…): l'esca va mossa, ognuna ha la sua velocità.
+- **A galla** (popper, ranocchia, cicala…): un colpetto di canna, uno spruzzo, poi una pausa.
+- **Jigging** (jig, inchiku, kabura…): si alza e si abbassa la canna, il jig danza vicino al fondo.
+- **Fondo** (lombricone, boilie, sardina, granchio…): per i pesci grossi, serve pazienza.
+- **Mosca** (mosca secca, sedge, ninfa, streamer…): alla deriva con la corrente.
 
-Ogni specie ha esche preferite, quota e ore di attività. Lago alpino, fiume, torrente e mare hanno pesci diversi e varie postazioni. Alba, giorno, tramonto, notte e pioggia cambiano chi è in caccia. Le missioni danno punti e tre esche speciali.
+Lago alpino, fiume, torrente, mare, laguna tropicale e fiordo hanno pesci diversi, varie postazioni e una leggenda ciascuno. Ogni specie ha esche preferite, quota e ore di attività; alba, giorno, tramonto, notte e pioggia cambiano chi è in caccia. Di notte, sul fiordo, c'è l'aurora boreale.
+
+Pesci e missioni danno punti: i punti fanno salire di livello e sbloccano le canne, alcune missioni sbloccano esche speciali.
 
 ## Provarlo
 
@@ -51,11 +55,13 @@ Three.js e WebXR, senza passaggi di build. Terreni, pesci, esche e suoni sono ge
 ```
 src/game/fishing.js     regole: lancio, tecniche, abboccata, combattimento, scelta
 src/game/school.js      comportamento dei pesci sott'acqua
-src/game/species.js     i pesci e i loro valori      src/game/tackle.js   tecniche ed esche
-src/game/missions.js    missioni e premi
-src/world/spots.js      i quattro luoghi: forma del terreno, piante, acqua, pesci
+src/game/species.js     i pesci e i loro valori      src/game/tackle.js   tecniche, esche e canne
+src/game/missions.js    missioni, premi e livelli
+src/world/spots.js      i sei luoghi: forma del terreno, piante, acqua, pesci
 src/world/underwater.js il mondo sommerso            src/ui/window.js     la finestra che si restringe
 src/input/gestures.js   dai movimenti della mano ai gesti
+src/world/reef.js       coralli, laminarie e banchi di pesciolini
+src/ui/glass.js         il vetro animato di tutti i pannelli
 src/ui/menu.js          menù sul palmo
 src/demo/director.js    la partita dimostrativa
 ```

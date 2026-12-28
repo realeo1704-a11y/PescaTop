@@ -6,8 +6,9 @@ import { CAB as CABIN, SPOTS } from './spots.js';
 import { paint, place, merge, box, cyl } from './geo.js';
 import { T, rockMaterial } from './materials.js';
 import { patch } from './atmosphere.js';
+import { canvasTexture } from './canvas.js';
 
-export function canvasTexture(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+export { canvasTexture };
 let glowT; export const glowTexture = () => (glowT ||= canvasTexture(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.55)'); g.addColorStop(0.45, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }));
 
 // legno fotografico: ogni tavola usa una sola asse della foto (sono sei per immagine)
@@ -50,6 +51,31 @@ export class Bridge { // ponte di pietra ad arco
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = rockMaterial(3, [0.92, 0.88, 0.80], 0.55, 'rock-b'); m.side = THREE.DoubleSide; const M = new THREE.Mesh(g, m); this.group.add(M); this.group.position.x = x;
     const r = makeRng(4), st = []; for (let i = 0; i < 150; i++) { const k = i % 75, arch = Math.floor(k / 37.5), q = (k % 37.5) / 37.5 * Math.PI, side = i < 75 ? 1 : -1, zc = z0 + (z1 - z0) * (arch * 0.5 + 0.25), R = L * 0.25 * 0.90, tt = arch * 0.5 + 0.25 + Math.cos(q) * 0.225, ry = 2.3 + Math.sin(tt * Math.PI) * 1.2; st.push(paint(place(box(0.16, 0.42, 0.34), side * (W / 2 + 0.03), Math.sin(q) * (ry + 0.12) - 0.2, zc + Math.cos(q) * (R + 0.15), Math.PI / 2 - q, 0, 0), '#fff')); } const sm = new THREE.Mesh(merge(st), rockMaterial(3, [1.12, 1.06, 0.96], 0.8, 'rock-s')); this.group.add(sm);
   }
+}
+
+export class Rorbu { // casette rosse dei pescatori, su palafitte
+  constructor(L, spot) {
+    this.group = new THREE.Group(); const r = makeRng(9), glow = glowTexture(); this.halos = []; const red = ['#8e2a1e', '#9a3324', '#a8842e'], win = [];
+    L.forEach((q, k) => { const y = Math.max(0.5, spot.h(q.x, q.z)) + 0.55, g = new THREE.Group(), p = [], W = 5.4, D = 4.2, H = 2.5; g.position.set(q.x, y, q.z); g.rotation.y = Math.PI + q.ry;
+      for (const s of [-1, 1]) { for (let i = 0; i < 26; i++) p.push(paint(place(plank(0.205, H, 0.05, r), -W / 2 + 0.1 + i * 0.208, H / 2, s * D / 2), red[k], (c) => c.multiplyScalar(1.5 + (i * 7 % 5) * 0.09))); for (let i = 0; i < 20; i++) { const z = -D / 2 + 0.1 + i * 0.21, h = H + (1 - Math.abs(z) / (D / 2)) * 1.6; p.push(paint(place(plank(0.05, h, 0.205, r), s * W / 2, h / 2, z), red[k], (c) => c.multiplyScalar(1.5 + (i * 5 % 4) * 0.1))); } }
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) p.push(paint(place(plank(W + 0.9, 0.06, 0.52, r), 0, H + 1.68 - i * 0.315, s * (0.2 + i * 0.40), s * 0.66, 0, 0), '#4a4f52')); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.push(paint(place(plank(0.16, H + 0.1, 0.16, r), x * W / 2, H / 2, z * D / 2), '#f2eee2', (c) => c.multiplyScalar(1.6))); p.push(paint(place(plank(W + 0.4, 0.14, D + 2.0, r), 0, -0.06, 0.7), '#a08a6a')); for (const x of [-2.4, 0, 2.4]) for (const z of [-1.9, 0.2, 2.4]) p.push(paint(place(plank(0.17, 2.4, 0.17, r), x, -1.25, z), '#7a6a52')); p.push(paint(place(plank(0.95, 1.95, 0.08, r), 0.2, 0.98, D / 2 + 0.03), '#e8e2d0', (c) => c.multiplyScalar(1.4)), paint(place(plank(0.45, 1.1, 0.45, r), 1.5, H + 1.6, -0.5), '#6a5a50'));
+      for (const x of [-1.55, 1.75]) { p.push(paint(place(plank(1.04, 1.04, 0.06, r), x, 1.45, D / 2 + 0.03), '#f2eee2', (c) => c.multiplyScalar(1.6))); for (const a of [-0.21, 0.21]) for (const b of [-0.21, 0.21]) win.push(place(new THREE.PlaneGeometry(0.36, 0.36), 0, 0, 0)), win[win.length - 1].applyMatrix4(new THREE.Matrix4().makeTranslation(x + a, 1.45 + b, D / 2 + 0.075)).applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y)).applyMatrix4(new THREE.Matrix4().makeTranslation(q.x, y, q.z)); const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(1, 0.52, 0.18), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); h.position.set(x, 1.45, D / 2 + 0.4); h.scale.setScalar(3.6); g.add(h); this.halos.push(h); }
+      const m = new THREE.Mesh(merge(p), new THREE.MeshLambertMaterial({ map: T.tavole, vertexColors: true })); m.castShadow = true; g.add(m); this.group.add(g); }); this.wm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.9, 0.35) }); this.group.add(new THREE.Mesh(merge(win), this.wm));
+  }
+  update(t, night) { this.wm.color.setRGB(0.5 + night * 3, 0.34 + night * 1.5, 0.2 + night * 0.45); this.halos.forEach((h) => { h.material.opacity = 0.08 + night * 0.55; }); }
+}
+
+export class Aurora { // tende di luce sopra il fiordo, solo di notte e col cielo sereno
+  constructor() {
+    this.u = { uTime: { value: 0 }, uK: { value: 0 } }; const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, uniforms: this.u, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=p.xyww; }', fragmentShader: `varying vec3 vD; uniform float uTime,uK; float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ vec3 d=normalize(vD); if(d.y<.02||uK<.01) discard; vec2 q=d.xz/(d.y+.16); vec3 c=vec3(0.); float t=uTime;
+        float j=h(gl_FragCoord.xy*.37); for(int i=0;i<14;i++){ float z=(float(i)+j)/14.; vec2 p=q*(1.+z*.55); vec2 w=vec2(n(p*.55+vec2(t*.030,0.)),n(p*.55+vec2(7.,t*.024)))*2.4; float a=n(vec2(p.x*.32+w.x*.5,p.y*1.05+w.y)+vec2(t*.02,-t*.013)); float r=pow(max(0.,1.-abs(a-.52)*4.4),5.)+.6*pow(max(0.,1.-abs(a-.28)*5.),5.); float s=.45+.55*n(vec2(p.x*7.+w.y*3.,p.y*2.5)+t*.10); vec3 k=mix(vec3(.10,.95,.50),vec3(.42,.20,.95),smoothstep(.25,1.,z)); k=mix(k,vec3(.95,.25,.55),smoothstep(.8,1.,z)*.45); c+=k*r*s*exp(-z*1.7)*smoothstep(0.,.12,z+.05); }
+        c*=.42*uK*smoothstep(.05,.34,d.y)*(.7+.3*sin(t*.35+d.x*3.)); gl_FragColor=vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }); this.group = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), m); this.group.frustumCulled = false; this.group.renderOrder = -9;
+  }
+  update(t, night) { this.u.uTime.value = t; this.u.uK.value = night > 0.9 && !this.rain ? 1 : 0; this.group.visible = this.u.uK.value > 0; }
 }
 
 export class Waterfall {

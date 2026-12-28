@@ -70,12 +70,12 @@ export class Sky {
     this.rt = new THREE.WebGLRenderTarget(4096, 1024, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping });
     this.low = new THREE.WebGLRenderTarget(128, 32, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping });
     const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
-    this.u = { tPhoto: { value: blank }, uRot: { value: 0 }, uGain: { value: 1 }, uNight: { value: 0 }, uRain: { value: 0 }, uSunD: { value: new THREE.Vector3() } }; this.blank = blank;
+    this.u = { tPhoto: { value: blank }, uRot: { value: 0 }, uGain: { value: 1 }, uNight: { value: 0 }, uRain: { value: 0 }, uSunD: { value: new THREE.Vector3() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) } }; this.blank = blank;
     const V = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
-    this.bakeMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.u, vertexShader: V, fragmentShader: `varying vec2 vUv; uniform sampler2D tPhoto; uniform float uRot,uGain,uNight,uRain; uniform vec3 uSunD; ${UNTONE} ${NOISE}
+    this.bakeMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.u, vertexShader: V, fragmentShader: `varying vec2 vUv; uniform sampler2D tPhoto; uniform float uRot,uGain,uNight,uRain; uniform vec3 uSunD; uniform vec4 uTint; ${UNTONE} ${NOISE}
       void main(){ float az=(vUv.x-.5)*6.2831853, el=vUv.y*1.5707963; vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)); vec3 c;
         float m=max(dot(d,uSunD),0.); vec2 pl=d.xz/(d.y+.14);
-        if(uNight<.5){ c=untone(textureLod(tPhoto, vec2(fract(vUv.x+uRot), vUv.y), 0.).rgb)*uGain; }
+        if(uNight<.5){ c=untone(textureLod(tPhoto, vec2(fract(vUv.x+uRot), vUv.y), 0.).rgb)*uGain; float lm=dot(c,vec3(.25,.6,.15)); c=max(mix(vec3(lm),c,mix(uTint.w,1.,smoothstep(.6,1.5,lm))),0.)*mix(uTint.rgb,vec3(1.),smoothstep(.9,2.5,lm)); }
         else { float t=pow(clamp(d.y,0.,1.),.55); c=mix(vec3(.052,.080,.135),vec3(.0065,.011,.030),t);
           vec3 q=normalize(vec3(.35,.45,-.6)); float band=exp(-pow(dot(d,q)*3.1,2.)); float mw=fbm(pl*2.2+4.)*.7+fbm(pl*6.)*.5; c+=band*mw*mw*vec3(.050,.052,.072)*smoothstep(.02,.35,d.y);
           for(int k=0;k<2;k++){ float S=k==0?150.:320.; vec2 g=vec2(az*cos(el)*S/2.,el*S/2.); vec2 id=floor(g); float r=h21(id+float(k)*17.); vec2 o=vec2(h21(id+3.1),h21(id+7.7))*.6+.2; float s=smoothstep(k==0?.17:.22,.0,length(fract(g)-o)); float b=pow(max(0.,r-(k==0?.95:.92))/(k==0?.05:.08),3.)*(k==0?3.2:.9); c+=s*b*mix(vec3(1.,.82,.62),vec3(.72,.84,1.2),h21(id+9.))*smoothstep(.0,.25,d.y)*(1.+band*1.5); }
@@ -98,9 +98,9 @@ export class Sky {
     const t = await new THREE.TextureLoader().loadAsync(`assets/sky/${file}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.photos[file] = t;
   }
   // sunAz: dove deve stare il sole nel mondo (rad, 0 = -Z, positivo a destra)
-  set(timeId, sunAz, rain) {
+  set(timeId, sunAz, rain, tint) {
     const T = TIMES[timeId], el = THREE.MathUtils.degToRad(T.el), S = ATM.uSun.value.set(Math.sin(sunAz) * Math.cos(el), Math.sin(el), -Math.cos(sunAz) * Math.cos(el));
-    const p = T.file ? this.photos[T.file] : this.blank, U = this.u; U.tPhoto.value = p; U.uRot.value = T.u - 0.5 - sunAz / (2 * Math.PI); U.uGain.value = T.gain; U.uNight.value = T.file ? 0 : 1; U.uRain.value = rain; U.uSunD.value.copy(S);
+    const p = T.file ? this.photos[T.file] : this.blank, U = this.u; U.tPhoto.value = p; U.uRot.value = T.u - 0.5 - sunAz / (2 * Math.PI); U.uGain.value = T.gain; U.uNight.value = T.file ? 0 : 1; U.uRain.value = rain; U.uTint.value.set(...(tint && timeId === 'giorno' ? tint : [1, 1, 1, 1])); U.uSunD.value.copy(S);
     ATM.uSunCol.value.setRGB(...T.sun).multiplyScalar(T.i * (1 - rain * 0.82)); ATM.uAir.value.set(T.air[0] * (1 + rain * 1.6), Math.max(T.air[1], rain * 0.35), T.air[2], rain);
     const r = this.r, old = r.getRenderTarget(), xr = r.xr.enabled; r.xr.enabled = false; this.quad.material = this.bakeMat; r.setRenderTarget(this.rt); r.render(this.s, this.cam); this.quad.material = this.lowMat; r.setRenderTarget(this.low); r.render(this.s, this.cam); r.setRenderTarget(old); r.xr.enabled = xr; return T;
   }

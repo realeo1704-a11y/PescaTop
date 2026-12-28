@@ -16,7 +16,7 @@ export function place(g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz)));
 }
 export function merge(list) {
-  const names = ['position', 'normal', 'uv', 'color'].filter((n) => list.every((g) => g.attributes[n]));
+  const names = ['position', 'normal', 'uv', 'color', 'aFlap'].filter((n) => list.every((g) => g.attributes[n]));
   const out = new THREE.BufferGeometry();
   list = list.map((g) => (g.index ? g.toNonIndexed() : g));
   for (const n of names) {

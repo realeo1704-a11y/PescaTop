@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { installAtmosphere, Sky, ATM, TIMES, bakeCaustics } from './atmosphere.js';
 import { loadMaterials } from './materials.js';
-import { SPOTS, groundAt } from './spots.js';
+import { SPOTS, RORBU, groundAt } from './spots.js';
 import { Ground } from './ground.js';
 import { Water } from './water.js';
 import { loadTrees, Forest, Grass, buildRocks, buildReeds, buildLilies } from './flora.js';
-import { Deck, Cooler, Bridge, Waterfall, Lighthouse, Boat, Cabin } from './props.js';
+import { Deck, Cooler, Bridge, Waterfall, Lighthouse, Boat, Cabin, Rorbu, Aurora } from './props.js';
 import { Wildlife } from './wildlife.js';
 import { Rain } from './weather.js';
 
@@ -22,14 +22,14 @@ export class World {
     const s = this.spot = SPOTS[id], S = this.scene; if (this.root) { S.remove(this.root); this.ground.dispose(); this.forest.dispose(); this.root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
     const R = this.root = new THREE.Group(); this.dyn = []; this.hide = [this.cooler.group, this.rain.mesh]; S.add(R); const g = this.ground = new Ground(s); R.add(g.group); this.water.setSpot(s, g.bakeMap(this.r, s)); this.forest = new Forest(this.r, s, g); this.grass = new Grass(s); this.rocks = buildRocks(s); this.wild = new Wildlife(this.water, id); R.add(this.forest.group, this.grass.mesh, this.rocks, this.wild.group); this.hide.push(this.grass.mesh, this.wild.group);
     if (s.reeds) { const q = buildReeds(s); R.add(q); this.hide.push(q); } if (s.lilies) { const q = buildLilies(s); R.add(q); this.hide.push(q); }
-    this.decks = s.platforms.map((p, i) => new Deck(p, { lago: { lanterns: [0, 5] }, fiume: { lanterns: [1], rope: false, step: 3.6, deep: 4.5 }, mare: { lanterns: [0, 7, 10], deep: 6, step: 3.0 } }[id])); this.decks.forEach((d) => { R.add(d.group); this.hide.push(d.group); this.dyn.push(d); });
+    this.decks = s.platforms.map((p, i) => new Deck(p, { lago: { lanterns: [0, 5] }, fiume: { lanterns: [1], rope: false, step: 3.6, deep: 4.5 }, mare: { lanterns: [0, 7, 10], deep: 6, step: 3.0 }, laguna: { lanterns: [0, 5, 8], deep: 6, step: 2.7 }, fiordo: { lanterns: [0, 5], deep: 7, step: 2.4 } }[id])); this.decks.forEach((d) => { R.add(d.group); this.hide.push(d.group); this.dyn.push(d); });
     const add = (o, far) => { R.add(o.group || o); this.dyn.push(o); if (!far) this.hide.push(o.group || o); return o; };
-    if (id === 'lago') { const b = new Boat(); R.add(b.holder); this.hide.push(b.holder); this.dyn.push(b); add(new Cabin(), true); } if (id === 'fiume') add(new Bridge(46, 6, -34), true); if (id === 'torrente') add(new Waterfall(s.fall, this.water), true); if (id === 'mare') { add(new Lighthouse(86, -50, s), true); }
+    if (id === 'lago') { const b = new Boat(); R.add(b.holder); this.hide.push(b.holder); this.dyn.push(b); add(new Cabin(), true); } if (id === 'fiume') add(new Bridge(46, 6, -34), true); if (id === 'torrente') add(new Waterfall(s.fall, this.water), true); if (id === 'mare') { add(new Lighthouse(86, -50, s), true); } if (id === 'fiordo') { add(new Rorbu(RORBU, s), true); this.aurora = add(new Aurora(), true); } else this.aurora = null;
     if (this.q > 1) { this.forest.maxNear = 14; this.grass.lim = 550; }
     this.id = id; this.setTime(timeId || s.time, rain); this.moveTo(s.start.x, s.start.z, s.start.yaw, true);
   }
   setTime(timeId, rain = 0) {
-    this.time = timeId; this.rainK = rain; const T = this.sky.set(timeId, this.spot.sunAz, rain); this.sun.color.setRGB(...T.sun); this.sun.intensity = T.i * (1 - rain * 0.82); this.hemi.color.setRGB(...T.sky).lerp(new THREE.Color(0.62, 0.68, 0.75).multiplyScalar(timeId === 'notte' ? 0.22 : 1), rain * 0.8); this.hemi.groundColor.setRGB(...T.ground); this.hemi.intensity = T.hi * (1 - rain * 0.12); this.water.u.uLight.value = T.water * (1 - rain * 0.35); this.rain.set(rain, timeId === 'notte' ? 0.3 : 1); this.wild.setTime(timeId, rain); this.night = timeId === 'notte' ? 1 : timeId === 'giorno' ? 0 : 0.35; this.reflect();
+    this.time = timeId; this.rainK = rain; const T = this.sky.set(timeId, this.spot.sunAz, rain, this.spot.sky); this.sun.color.setRGB(...T.sun); this.sun.intensity = T.i * (1 - rain * 0.82); this.hemi.color.setRGB(...T.sky).lerp(new THREE.Color(0.62, 0.68, 0.75).multiplyScalar(timeId === 'notte' ? 0.22 : 1), rain * 0.8); this.hemi.groundColor.setRGB(...T.ground); this.hemi.intensity = T.hi * (1 - rain * 0.12); this.water.u.uLight.value = T.water * (1 - rain * 0.35); this.rain.set(rain, timeId === 'notte' ? 0.3 : 1); this.wild.setTime(timeId, rain); this.night = timeId === 'notte' ? 1 : timeId === 'giorno' ? 0 : 0.35; if (this.aurora) { this.aurora.rain = rain > 0.5; this.aurora.update(20, this.night); } this.reflect();
   }
   // lazy: rimanda la foto dei riflessi (serve a chi gira il video e deve solo raggiungere un certo istante)
   reflect() { if (this.lazy && this.env) { this.due = true; return; } this.due = false; const env = this.water.capture(this.r, this.scene, this.hide); this.env?.dispose(); const xr = this.r.xr.enabled; this.r.xr.enabled = false; this.env = this.pm.fromCubemap(env); this.r.xr.enabled = xr; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.75; }

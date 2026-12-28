@@ -14,8 +14,8 @@ export const POSES = {
 
 export class Hand {
   constructor(side) { this.side = side; this.group = new THREE.Group(); this.cur = structuredClone(POSES.open); this.ready = false; }
-  async load(url) {
-    const g = await new GLTFLoader().loadAsync(url);
+  async load(base64) { // file .glb in base64: alcuni hosting non servono i .glb a tutti i visitatori
+    const g = await new GLTFLoader().parseAsync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer, '');
     const inner = new THREE.Group(); inner.add(g.scene); this.group.add(inner); g.scene.updateMatrixWorld(true);
     let skin; g.scene.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
     skin.material = new THREE.MeshStandardMaterial({ color: '#a8683a', roughness: 0.78 }); skin.frustumCulled = false; skin.castShadow = true;

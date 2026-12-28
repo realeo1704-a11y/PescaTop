@@ -34,7 +34,8 @@ export class Game {
     const W = this.world, S = this.scene; this.logic = new Fishing({ waveHeight, shoreDist, bucket: BUCKET }, (n, d) => this.on(n, d));
     this.rod = new RodView(); this.line = new LineView(); this.fx = new Fx(W.glow, W.water); this.shadow = shadowMesh();
     this.R = new Hand('right'); this.Lh = new Hand('left');
-    await Promise.all([this.R.load('assets/hands/right.glb'), this.Lh.load('assets/hands/left.glb'), document.fonts?.load('600 40px Fredoka').catch(() => {}), document.fonts?.load('700 40px Fredoka').catch(() => {}), document.fonts?.load('500 40px Fredoka').catch(() => {})]);
+    const hands = await (await fetch('assets/hands/hands.json')).json();
+    await Promise.all([this.R.load(hands.right), this.Lh.load(hands.left), document.fonts?.load('600 40px Fredoka').catch(() => {}), document.fonts?.load('700 40px Fredoka').catch(() => {}), document.fonts?.load('500 40px Fredoka').catch(() => {})]);
     this.float = this.buildFloat(); this.hud = new Hud(); this.card = new FishCard(); this.diary = new Diary(); this.bucketFish = []; this.bucket = { n: 0, kg: 0 };
     S.add(this.rod.group, this.line.mesh, this.fx.group, this.shadow, this.R.group, this.Lh.group, this.float, this.hook, this.hud.mesh, this.card.mesh, this.diary.group); this.diary.draw(save.load(), this.bucket);
     this.fishGroup = new THREE.Group(); S.add(this.fishGroup); this.handPos = V(); this.handQuat = new THREE.Quaternion(); this.msg = null; this.offInit = false;

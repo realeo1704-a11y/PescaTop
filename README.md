@@ -13,14 +13,14 @@ Versione 0.3: 6 luoghi, 6 tecniche, 48 esche, 7 canne, 81 pesci e 32 missioni.
 | Girare il mulinello | Pizzica la manovella con la sinistra e falla girare | Prendila con grip o grilletto e falla girare |
 | Ferrare | Alza la canna di scatto quando un pesce abbocca | Uguale |
 | Tenere o liberare | Tocca «Tieni» o «Libera» con l'indice, oppure prendi il pesce in mano e lascialo sulla cassetta o altrove | Uguale, col controller sinistro |
-| Menù | Guarda il palmo sinistro: si apre appoggiato alla mano. Tocca le voci con l'indice destro | Gira verso di te il palmo sinistro, scegli col raggio destro e il grilletto |
+| Menù | Guarda il palmo sinistro: compaiono le app, rotonde, appoggiate alla mano. Toccale con l'indice destro | Gira verso di te il palmo sinistro, scegli col raggio destro e il grilletto |
 | Spostarsi | Indica un punto col dito e resta fermo un attimo | Levetta sinistra in avanti, punta, lascia |
 
 Quando l'esca è in acqua ti ritrovi sott'acqua, con i pesci tutto attorno a 360 gradi. All'abboccata la vista si restringe in una finestra in alto a sinistra e rivedi la canna. Se il pesce tira smetti di girare; quando riposa recupera. Barra rossa troppo a lungo: il filo si spezza.
 
 Con i controller la levetta destra regola l'inclinazione della canna e quella sinistra ti fa girare. Nelle opzioni del menù si scambia la mano della canna, si spengono musica, suoni e vibrazione e si ingrandisce il menù.
 
-Telefono: un pulsante che cambia funzione, «Attrezzatura» per il menù, trascina per guardarti attorno, doppio tocco sul terreno per spostarti. Computer: mouse o Spazio, `M` menù, `T` tieni, `L` libera.
+Telefono: un pulsante che cambia funzione, «App» per il menù, trascina per guardarti attorno, doppio tocco sul terreno per spostarti. Computer: mouse o Spazio, `M` menù, `T` tieni, `L` libera.
 
 ## App Android (APK)
 

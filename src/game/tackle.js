@@ -31,12 +31,12 @@ export const taste = (S, id) => { const b = BAITS[id]; return Math.max(S.like[id
 
 // Canne: lancio, forza (carico di rottura) e velocità del mulinello rispetto alla prima. Si sbloccano salendo di livello.
 export const RODS = {
-  classica: { name: 'Classica', note: 'Equilibrata, per cominciare.', lv: 1, cast: 1, power: 1, reel: 1, look: ['#5a1a16', '#2c0f12', '#caa04a', '#2a2f36', '#cfa64e'] },
-  piuma: { name: 'Piuma', note: 'Leggerissima, mulinello pronto.', lv: 2, cast: 1.08, power: 0.88, reel: 1.2, look: ['#e8eef0', '#7ab8c4', '#e86a4a', '#dfe6e8', '#e86a4a'] },
-  lancia: { name: 'Lancia', note: 'Lunghi lanci anche col vento.', lv: 3, cast: 1.35, power: 0.98, reel: 1.05, look: ['#12465a', '#0c2430', '#ffb03a', '#14323e', '#ffb03a'] },
-  fulmine: { name: 'Fulmine', note: 'Il mulinello più veloce.', lv: 4, cast: 1.05, power: 1.05, reel: 1.5, look: ['#f0c21c', '#1a1a1a', '#1a1a1a', '#1c1c1e', '#ffd23a'] },
-  oceano: { name: 'Oceano', note: 'Per i giganti del mare.', lv: 6, cast: 1.12, power: 1.35, reel: 1.1, look: ['#0a2f7a', '#081838', '#dfe6ee', '#102a5c', '#cfd8e2'] },
-  aurora: { name: 'Aurora', note: 'Verde e viola come il cielo del Nord.', lv: 8, cast: 1.2, power: 1.45, reel: 1.2, look: ['#2fd0a0', '#5a2ab0', '#e8fff6', '#2a2050', '#4fe0b0'] },
-  oro: { name: 'Canna d\'oro', note: 'Solo per chi è già leggenda.', lv: 12, cast: 1.35, power: 1.6, reel: 1.4, look: ['#ffcf4a', '#b8780c', '#fff4cf', '#5a3a08', '#ffd96a'] },
+  classica: { name: 'Classica', note: 'Equilibrata', lv: 1, cast: 1, power: 1, reel: 1, look: ['#5a1a16', '#2c0f12', '#caa04a', '#2a2f36', '#cfa64e'] },
+  piuma: { name: 'Piuma', note: 'Leggera e veloce', lv: 2, cast: 1.08, power: 0.88, reel: 1.2, look: ['#e8eef0', '#7ab8c4', '#e86a4a', '#dfe6e8', '#e86a4a'] },
+  lancia: { name: 'Lancia', note: 'Lanci lunghissimi', lv: 3, cast: 1.35, power: 0.98, reel: 1.05, look: ['#12465a', '#0c2430', '#ffb03a', '#14323e', '#ffb03a'] },
+  fulmine: { name: 'Fulmine', note: 'Mulinello rapido', lv: 4, cast: 1.05, power: 1.05, reel: 1.5, look: ['#f0c21c', '#1a1a1a', '#1a1a1a', '#1c1c1e', '#ffd23a'] },
+  oceano: { name: 'Oceano', note: 'Per i giganti', lv: 6, cast: 1.12, power: 1.35, reel: 1.1, look: ['#0a2f7a', '#081838', '#dfe6ee', '#102a5c', '#cfd8e2'] },
+  aurora: { name: 'Aurora', note: 'Colori del Nord', lv: 8, cast: 1.2, power: 1.45, reel: 1.2, look: ['#2fd0a0', '#5a2ab0', '#e8fff6', '#2a2050', '#4fe0b0'] },
+  oro: { name: 'Canna d\'oro', note: 'Da leggenda', lv: 12, cast: 1.35, power: 1.6, reel: 1.4, look: ['#ffcf4a', '#b8780c', '#fff4cf', '#5a3a08', '#ffd96a'] },
 };
 export const ROD_IDS = Object.keys(RODS);

@@ -14,7 +14,7 @@ export class Director {
   caption(text, sec = 4) { this.cap = { text, t0: this.t, t1: this.t + sec }; }
   *wait(s, fn) { for (let t = 0; t < s; t += this.dt) { fn?.(t); yield; } } *until(c, max, fn) { for (let t = 0; t < max && !c(); t += this.dt) { fn?.(t); yield; } }
 
-  *palm() { const r = this.rig; r.right = 'free'; r.off = 'palm'; this.look(0.19, -0.49, 0.34); this.fov = 33; yield* this.until(() => this.game.menu.show > 0.95, 4); yield* this.wait(0.5); }
+  *palm() { const r = this.rig; r.right = 'free'; r.off = 'palm'; this.look(0.19, -0.475, 0.34); this.fov = 31; yield* this.until(() => this.game.menu.home.ready > 0.92, 4); yield* this.wait(0.5); }
   *tap(id, hold = 0.55) { // dito sul menù: si avvicina, preme, si ritira
     const r = this.rig, m = this.game.menu; let z = m.point(id); if (!z) return; const pg = m.page, k0 = m.kt; r.right = 'touch'; let done = false; const go = (d) => { if (!done) z = m.point(id) || z; r.touch = { ...z, d }; }; yield* this.wait(0.50, () => go(0.05)); yield* this.wait(0.22, (t) => go(lerp(0.05, -0.006, smoothstep(0, 0.22, t)))); done = true; yield* this.wait(0.08, () => go(-0.006)); yield* this.wait(0.26, (t) => go(lerp(0, 0.055, smoothstep(0, 0.26, t)))); r.right = 'free'; yield* this.wait(hold); }
   *close() { const r = this.rig; this.fov = 64; r.off = 'rest'; r.right = 'rod'; r.set('idle'); yield* this.wait(0.7); }
@@ -32,7 +32,7 @@ export class Director {
     // 1. laguna: apertura
     this.free = 0; yield* this.wait(6.4, (t) => { this.free = t; this.title = smoothstep(0.5, 1.3, t) * (1 - smoothstep(4.0, 4.8, t)); if (t > 5.4) g.setHandsVisible(true); }); this.free = null; this.title = 0;
     // 2. menù sul palmo: canna, tecnica, esca
-    this.caption('Il menù ora è sul palmo della mano', 4.4); yield* this.palm(); yield* this.tap('canne', 0.9); yield* this.tap('oceano', 0.7); yield* this.tap('indietro', 0.35); this.caption('48 esche e 6 tecniche, da scegliere col dito', 4.6); yield* this.tap('esche', 0.8); yield* this.tap('tab-superficie', 0.8); yield* this.tap('popper', 0.8); yield* this.close(); g.showHud = true;
+    this.caption('Le app sul palmo della mano', 4.4); yield* this.palm(); yield* this.tap('canne', 0.9); yield* this.tap('oceano', 0.7); yield* this.tap('indietro', 0.35); this.caption('48 esche e 6 tecniche, da scegliere col dito', 4.6); yield* this.tap('esche', 0.8); yield* this.tap('tab-superficie', 0.8); yield* this.tap('popper', 0.8); yield* this.close(); g.showHud = true;
     // 3. a galla nella barriera
     this.caption('Pesca a galla: un colpetto e l\'esca schizza', 4.2); yield* this.cast(0.62, { fish: makeFish('lampuga', 6.2), from: 8, eager: 0.10, crowd: 30, ang: -0.5, hold: 9.5, only: true }); this.look(0, -0.02, 0.5); let up = 0; yield* this.pops(() => g.stateT > 2.4, 4); this.caption('La barriera corallina, tutta attorno a te', 4.6);
     { let n = 0.3; yield* this.until(() => g.fish, 7.6, (t) => { if (t > n) { n = t + 1.05; r.twitch(); } r.reelRate = 0.12; const k = clamp(t / 7.0); this.gz = { y: Math.sin(k * Math.PI * 2) * 1.8, p: -0.10 + Math.sin(k * 8) * 0.10, tau: 0.40 }; }); } this.look(0, -0.02, 0.5); { let n = 0.2; yield* this.until(() => g.fish, 9, (t) => { if (t > n) { n = t + 1.0; r.twitch(); } if (g.near) g.near.eager = 1; }); }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">La Pesca</string>
+    <string name="titolo">La Pesca</string>
+    <string name="come">Si apre il browser del visore: lì premi «Entra in VR».\nLascia aperta questa finestra mentre giochi.</string>
+    <string name="vr">Apri il gioco in VR</string>
+    <string name="piatto">Gioca su questo schermo</string>
+    <string name="niente_browser">Non trovo un browser. Aprine uno e scrivi questo indirizzo:</string>
+    <string name="errore">Il gioco non riesce a partire: nessuna porta libera. Riavvia il dispositivo e riprova.</string>
+    <string name="canale">Gioco in corso</string>
+    <string name="attivo">La Pesca è in funzione</string>
+    <string name="chiudi">Chiudi</string>
+    <color name="notte">#0D2228</color>
+    <color name="crema">#FFF6E3</color>
+    <color name="oro">#FFC65C</color>
+    <style name="Gioco" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/notte</item>
+        <item name="android:colorPrimary">@color/notte</item>
+        <item name="android:colorAccent">@color/oro</item>
+        <item name="android:statusBarColor">@color/notte</item>
+        <item name="android:navigationBarColor">@color/notte</item>
+    </style>
+</resources>

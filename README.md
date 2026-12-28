@@ -22,6 +22,15 @@ Con i controller la levetta destra regola l'inclinazione della canna e quella si
 
 Telefono: un pulsante che cambia funzione, «Attrezzatura» per il menù, trascina per guardarti attorno, doppio tocco sul terreno per spostarti. Computer: mouse o Spazio, `M` menù, `T` tieni, `L` libera.
 
+## App Android (APK)
+
+`android/` contiene una piccola app che porta il gioco intero dentro di sé e funziona senza internet: un server interno, raggiungibile solo dal dispositivo, consegna i file.
+
+- **Telefono:** il gioco parte dentro l'app.
+- **Quest:** l'app apre il gioco nel browser del visore, dove si preme «Entra in VR». Va installata come app da origini sconosciute (modalità sviluppatore).
+
+Per costruirla servono gli strumenti ufficiali Android, senza Gradle: vedi l'inizio di `tools/build-apk.sh`. La chiave di firma non è nel repository.
+
 ## Tecniche, esche, luoghi
 
 - **Galleggiante** (verme, mais, pane, gambero): l'esca va tenuta ferma.

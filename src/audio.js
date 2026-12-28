@@ -12,6 +12,7 @@ export class Sound {
     const n = Math.floor(x.sampleRate * 2.8), ir = x.createBuffer(2, n, x.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (this.r() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 900 ? i / 900 : 1); }
     this.rev = x.createConvolver(); this.rev.buffer = ir; const rg = x.createGain(); rg.gain.value = 0.55; const lp = x.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; this.rev.connect(lp).connect(rg).connect(this.master);
     const L = x.sampleRate * 4; this.white = x.createBuffer(1, L, x.sampleRate); this.brown = x.createBuffer(1, L, x.sampleRate); { const w = this.white.getChannelData(0), b = this.brown.getChannelData(0); let v = 0; for (let i = 0; i < L; i++) { w[i] = this.r() * 2 - 1; v = (v + 0.02 * w[i]) / 1.02; b[i] = v * 3.4; } for (let i = 0; i < 2000; i++) b[i] = b[i] * i / 2000 + b[L - 2000 + i] * (1 - i / 2000); }
+    this.uw = x.createBiquadFilter(); this.uw.type = 'lowpass'; this.uw.frequency.value = 20000; this.amb.disconnect(); this.amb.connect(this.uw).connect(this.master); this.deep = this.bus(0);
     this.next = { lap: 0, bird: 2.5, cricket: 0.4, bar: 1.0, loon: 11 }; this.bar = 0; this.lastDrag = 0;
   }
   bus(g) { const n = this.x.createGain(); n.gain.value = g; n.connect(this.master); return n; }
@@ -33,10 +34,13 @@ export class Sound {
   }
 
   startBeds(t0 = this.x.currentTime) { // fondi continui: vento e lago
-    const x = this.x, bed = (buf, type, f, q, g, lfo, dep) => { const s = x.createBufferSource(); s.buffer = buf; s.loop = true; const b = x.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const e = x.createGain(); e.gain.value = g; const l = x.createOscillator(); l.frequency.value = lfo; const lg = x.createGain(); lg.gain.value = dep; l.connect(lg).connect(e.gain); s.connect(b).connect(e).connect(this.amb); s.start(t0); l.start(t0); };
+    const x = this.x, bed = (buf, type, f, q, g, lfo, dep, dest = this.amb) => { const s = x.createBufferSource(); s.buffer = buf; s.loop = true; const b = x.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const e = x.createGain(); e.gain.value = g; const l = x.createOscillator(); l.frequency.value = lfo; const lg = x.createGain(); lg.gain.value = dep; l.connect(lg).connect(e.gain); s.connect(b).connect(e).connect(dest); s.start(t0); l.start(t0); };
     bed(this.brown, 'lowpass', 420, 0.3, 0.10, 0.11, 0.045); bed(this.white, 'bandpass', 620, 0.5, 0.010, 0.07, 0.006); bed(this.white, 'highpass', 5200, 0.3, 0.0022, 0.13, 0.0015);
+    bed(this.brown, 'lowpass', 150, 0.8, 0.30, 0.17, 0.10, this.deep); bed(this.white, 'bandpass', 900, 2.5, 0.006, 0.31, 0.005, this.deep);
     this.t0 = t0; for (const k in this.next) this.next[k] += t0;
   }
+  // 0 = fuori, 1 = sott'acqua: ambiente ovattato e rombo basso
+  under(k, t = this.x.currentTime) { if (Math.abs(k - (this.uk || 0)) < 0.01) return; this.uk = k; this.uw.frequency.setTargetAtTime(20000 * Math.pow(0.016, k), t, 0.08); this.deep.gain.setTargetAtTime(k * 0.9, t, 0.12); }
   // Programma ambiente e musica fino all'istante indicato
   schedule(until) {
     const r = this.r, N = this.next;
@@ -66,6 +70,11 @@ export class Sound {
       case 'unhook': case 'missed': case 'early': [69, 66, 62].forEach((n, i) => this.pluck(t + i * 0.13, n, 0.12, 0, this.sfx, 0.8)); break;
       case 'landed': [62, 66, 69, 74, 78, 81, 86].forEach((n, i) => this.pluck(t + 0.15 + i * 0.085, n, 0.17, -0.3 + i * 0.1, this.sfx, 1.4)); [50, 57, 62].forEach((n) => this.pluck(t + 0.8, n, 0.15, 0, this.sfx, 2.6)); break;
       case 'record': [74, 78, 81, 86, 90].forEach((n, i) => { this.pluck(t + i * 0.1, n, 0.14, 0.2, this.sfx, 1.6); }); this.noise(t + 0.35, { dur: 1.2, f0: 7800, q: 2, g: 0.03, a: 0.2, wet: 0.7 }); break;
+      case 'hover': this.tone(t, { f0: 1300, dur: 0.025, g: 0.035 }); break;
+      case 'tap': this.tone(t, { f0: 760, f1: 1180, dur: 0.05, g: 0.13 }); this.noise(t, { dur: 0.015, f0: 3000, q: 2, g: 0.06 }); break;
+      case 'step': this.noise(t, { dur: 0.3, f0: 420, f1: 1500, q: 0.8, g: 0.12, a: 0.08 }); break;
+      case 'arrive': case 'sky': [62, 69, 74].forEach((n, i) => this.pluck(t + i * 0.12, n, 0.13, 0, this.sfx, 1.8)); break;
+      case 'mission': [69, 74, 78, 81, 86, 90].forEach((n, i) => this.pluck(t + i * 0.09, n, 0.16, 0.2 - i * 0.08, this.sfx, 1.8)); break;
       case 'grab': this.noise(t, { dur: 0.09, f0: 900, f1: 500, q: 1, g: 0.2 }); break;
       case 'flop': this.noise(t, { dur: 0.09, f0: 600, f1: 260, q: 1, g: 0.4, a: 0.002 }); this.tone(t, { f0: 150, f1: 80, dur: 0.1, g: 0.3 }); break;
       case 'kept': this.play('splash', { size: 0.35 }, t); this.tone(t, { f0: 240, f1: 120, dur: 0.16, g: 0.3 }); [81, 86, 90].forEach((n, i) => this.pluck(t + 0.22 + i * 0.09, n, 0.14, -0.2, this.sfx, 0.9)); break;

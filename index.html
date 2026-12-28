@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>La Pesca</title>
-<meta name="claude:search" content="Gioco di pesca 3D in italiano, ambientato su un pontile di legno in un lago di montagna al tramonto. Si lancia la lenza, si ferra quando il galleggiante affonda, si combatte il pesce tenendo d'occhio la tensione del filo e lo si mette nel secchio o si libera. Sei specie, diario dei record, demo automatica. Nato per visori VR (WebXR), si gioca anche con un pulsante da telefono o col mouse. Fishing game, simulatore di pesca.">
+<meta name="claude:search" content="Gioco di pesca 3D in italiano con grafica realistica: lago alpino, fiume, torrente e mare. Si sceglie la tecnica (galleggiante, spinning, fondo, mosca) e l'esca, si lancia e si guarda sott'acqua a 360 gradi i pesci che si avvicinano; quando uno abbocca la vista si riduce a una finestra. Bestiario di 18 specie, missioni, ora del giorno e pioggia. Per visori VR a mani nude o controller, telefono e mouse. Fishing game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="description" content="La Pesca: gioco di pesca in realtà virtuale che si apre dal browser del visore.">
 <style>
@@ -22,7 +22,7 @@ button.quiet{background:rgba(13,34,40,.62);color:var(--cream)}
 h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--cream);text-shadow:0 3px 24px rgba(60,20,0,.45)}
 #menu p{max-width:34ch;margin-top:14px;font-size:clamp(17px,2.2vw,21px);text-shadow:0 1px 10px rgba(0,0,0,.6)}
 .row{display:flex;flex-wrap:wrap;gap:12px}
-#load{font-weight:600}
+#load{font-weight:600}#load span{display:block;width:220px;height:10px;margin-top:12px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}#fill{display:block;height:100%;width:8%;background:var(--gold);transition:width .3s}
 #bar{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,520px);padding:13px 20px;border-radius:22px;background:rgba(13,34,40,.8);text-align:center;pointer-events:none;border:2px solid rgba(255,214,140,.4)}
 #bar.hot{border-color:var(--coral)}
 #bar b{display:block;font-weight:700;font-size:24px;color:var(--gold)}#bar b:empty,#bar span:empty,#bar em:empty{display:none}
@@ -34,15 +34,17 @@ h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--
 #act{width:136px;height:136px;padding:0 8px;font-size:21px;box-shadow:0 6px 0 #b9812a;touch-action:none}
 #act:active{transform:translateY(4px);box-shadow:0 2px 0 #b9812a}
 #act.hot{background:var(--coral);color:#fff;box-shadow:0 6px 0 #a83420}
+#lake{background:#7fd4e0;color:#0c3238}
+#kit{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(92px,calc(env(safe-area-inset-bottom) + 66px))}
 #back{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom))}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <div id="menu">
-  <div><h1>La Pesca</h1><p>Un pontile, un lago al tramonto e sei pesci da scoprire.</p></div>
+  <div><h1>La Pesca</h1><p>Quattro luoghi, quattro tecniche e diciotto pesci da scoprire, sopra e sotto il pelo dell'acqua.</p></div>
   <div>
-    <p id="load">Preparo il lago…</p>
+    <p id="load">Preparo l'acqua…<span><i id="fill"></i></span></p>
     <div class="row" id="go" hidden>
       <button id="vr" hidden>Entra in VR</button>
       <button id="play">Gioca qui</button>
@@ -51,7 +53,8 @@ h1{font-weight:700;font-size:clamp(58px,13vw,128px);line-height:.92;color:var(--
   </div>
 </div>
 <div id="bar" hidden><b></b><span></span><div><i></i></div><em></em></div>
-<div id="pad" hidden><button id="lake" class="quiet" hidden>Nel lago</button><button id="act">Lancia</button></div>
+<div id="pad" hidden><button id="lake" hidden>Libera</button><button id="act">Lancia</button></div>
+<button id="kit" class="quiet" hidden>Attrezzatura</button>
 <button id="back" class="quiet" hidden>Menu</button>
 <script type="module" src="src/main.js"></script>
 </body>

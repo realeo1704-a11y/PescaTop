@@ -1,47 +1,31 @@
-// Gioca da solo, senza grafica, e verifica le regole: node tools/test-logic.mjs
+// Gioca da solo, senza grafica, e verifica le regole: npm test
 import './three-hook.mjs';
-const { Fishing } = await import('../src/game/fishing.js');
-const { VirtualRig } = await import('../src/input/virtual.js');
-const { waveHeight } = await import('../src/world/water.js');
-const { shoreDist } = await import('../src/world/terrain.js');
-const { BUCKET } = await import('../src/world/layout.js');
-const { SPECIES, makeFish, drawFish } = await import('../src/game/species.js');
-const { seedGame, rand } = await import('../src/core/noise.js');
-
+const THREE = await import('three'), { Fishing } = await import('../src/game/fishing.js'), { VirtualRig } = await import('../src/input/virtual.js'), { waveHeight } = await import('../src/world/water.js'), { SPOTS, groundAt, walkable } = await import('../src/world/spots.js'), { SPECIES, makeFish, drawFish } = await import('../src/game/species.js'), { BAITS, TECH } = await import('../src/game/tackle.js'), { seedGame, rand } = await import('../src/core/noise.js');
 let fails = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'NO  '} ${m}`); if (!c) fails++; };
 
-// policy: 'bravo' molla quando il pesce tira, 'brutale' recupera sempre, 'fermo' non fa niente
-function play({ id, k = 0.5, fps = 72, policy = 'bravo', power = 1, seed = 1, late = false, early = false, end = 'bucket' }) {
-  seedGame(seed); const S = SPECIES[id], log = {}, ev = []; const v = new VirtualRig();
-  const g = new Fishing({ waveHeight, shoreDist, bucket: BUCKET }, (n, d) => { log[n] = (log[n] || 0) + 1; ev.push([n, d]); });
-  g.forced = { wait: 1.5, fish: makeFish(id, S.w[0] + (S.w[1] - S.w[0]) * k), nibbles: 2 };
-  const dt = 1 / fps; let t = 0, phase = 0, hooked = 0, maxT = 0, dist = 0, struck = false;
-  v.set('idle');
-  for (; t < 240; t += dt) {
-    if (phase === 0 && t > 0.8) { v.charge(); phase = 1; }
-    if (phase === 1 && t > 1.7) { v.cast(power); phase = 2; }
-    if (log.plop && !dist) dist = ev.find((e) => e[0] === 'plop')[1].dist;
-    if (!struck && early && log.nibble) { v.strike(); struck = true; }
-    if (!struck && !early && log.bite && !late && g.fish?.mode === 'bite' && g.fish.t > 0.35) { v.strike(); struck = true; }
-    if (g.state === 'fighting') { hooked += dt; maxT = Math.max(maxT, g.tension); v.off = 'crank'; const ten = g.tension / 40;
-      v.reelRate = policy === 'brutale' ? 2.6 : policy === 'fermo' ? 0 : ten > 0.62 ? 0 : 1.7; }
-    if (g.state === 'landed') { v.set('land'); v.reelRate = 0; v.off = g.stateT > 1 ? 'reach' : 'open'; }
-    if (g.state === 'held') { v.off = g.stateT > 1.2 ? (end === 'bucket' ? 'bucket' : 'lake') : 'hold'; if (g.stateT > 2.6) { v.off = 'open'; } }
-    g.update(dt, v.update(dt, g)); if (!Number.isFinite(g.rod.tip.x + g.lure.pos.x)) throw new Error('NaN');
-    if (log.kept || log.released || log.snap || log.unhook || log.missed || log.early || log.weak || (policy === 'fermo' && hooked > 60)) break;
-  }
-  return { log, dist, hooked, maxT, t };
+// bravo: molla quando il pesce tira. brutale: recupera sempre. auto: a mani nude, senza grilletto
+export function play({ spot = 'lago', bait = 'verme', id, k = 0.4, fps = 60, policy = 'bravo', power = 0.6, seed = 1, late, early, fate = 'keep', button, auto, left, natural, max = 200, post = 0, eager = 1 }) {
+  seedGame(seed); const S = SPOTS[spot], P = S.posts()[post], y = groundAt(S, P.x, P.z), log = {}, ev = [], v = new VirtualRig(); v.base = v.out.base = { x: P.x, y, z: P.z, yaw: P.yaw }; if (left) v.out.mirror = -1; v.jump(); const cooler = { x: P.x - Math.cos(P.yaw) * 0.72, y, z: P.z + Math.sin(P.yaw) * 0.72 };
+  const g = new Fishing({ waveHeight, h: S.h, ground: (x, z) => groundAt(S, x, z), flow: { x: S.water.flow[0], z: S.water.flow[1] }, spot: S, time: S.time, rain: 0, cooler }, (n, d) => { log[n] = (log[n] || 0) + 1; ev.push([n, d]); }); g.bait = bait; if (!natural) { const w = SPECIES[id].w; g.forced = { fish: makeFish(id, w[0] + (w[1] - w[0]) * k), from: 3, eager, crowd: 6 }; }
+  const dt = 1 / fps, tech = BAITS[bait].tech; let t = 0, ph = 0, fight = 0, wait = 0, maxT = 0, dist = 0, struck = false, spd = 0, sn = 0; v.out.auto = !!auto;
+  for (; t < max; t += dt) {
+    if (ph === 0 && t > 0.8) { v.charge(); ph = 1; } if (ph === 1 && t > 1.7) { v.cast(power); ph = 2; } if (log.plop && !dist) dist = ev.find((e) => e[0] === 'plop')[1].dist; if (ph === 2 && g.state === 'idle' && v.mode === 'wait') { ph = 0; t = Math.max(t, 0); v.set('idle'); if (++sn > 4) break; setTimeout0(); }
+    if (g.state === 'fishing') { wait += dt; v.off = 'crank'; const f = g.fish; if (f?.mode === 'bite') { v.reelRate = 0; if (!late && f.t > 0.35) v.strike(); } else if (early && log.nibble && !struck) { v.strike(); struck = true; } else v.reelRate = tech === 'spinning' ? (Math.sin(wait * 1.6) > -0.75 ? (BAITS[bait].vel[0] + BAITS[bait].vel[1]) / 2 / 0.85 : 0) : 0; spd = Math.max(spd, g.speed); }
+    if (g.state === 'fighting') { fight += dt; maxT = Math.max(maxT, g.tension); v.off = 'crank'; if (v.mode !== 'strike') v.set('fight'); v.reelRate = policy === 'brutale' ? 2.6 : g.tension / 40 > 0.62 ? 0 : 1.7; }
+    if (g.state === 'landed') { v.set('land'); v.reelRate = 0; if (button) { if (g.stateT > 1) g.choose(fate); } else v.off = g.stateT > 1 ? 'reach' : 'open'; } if (g.state === 'held') { v.off = 'hold'; if (g.stateT > 1) g.choose(fate); }
+    g.update(dt, v.update(dt, g)); if (!Number.isFinite(g.rod.tip.x + g.lure.pos.x + g.tension)) throw new Error('NaN'); if (log.kept || log.released || log.snap || log.unhook || (late && log.missed) || (early && log.early)) break;
+  } return { log, dist, fight, wait, maxT, t, g, spd };
 }
-
-const f = (r) => `lancio ${r.dist.toFixed(1)} m, lotta ${r.hooked.toFixed(1)} s, tensione max ${(r.maxT / 40 * 100).toFixed(0)}% ${JSON.stringify(r.log)}`;
-for (const id of Object.keys(SPECIES)) { const r = play({ id }); ok(r.log.kept === 1, `${id}: preso e messo nel secchio – ${f(r)}`); }
-for (const fps of [30, 90, 120]) { const r = play({ id: 'trota', fps }); ok(r.log.kept === 1 && Math.abs(r.dist - play({ id: 'trota', fps: 72 }).dist) < 4, `stesso comportamento a ${fps} fps – ${f(r)}`); }
-{ const r = play({ id: 'luccio', k: 0.9, policy: 'brutale' }); ok(r.log.snap === 1, `luccio grosso, recupero brutale: il filo si spezza – ${f(r)}`); }
-{ const r = play({ id: 'persico', k: 0.2, policy: 'brutale' }); ok(r.log.kept === 1, `persico piccolo, recupero brutale: si prende lo stesso – ${f(r)}`); }
-{ const r = play({ id: 'trota', late: true }); ok(r.log.missed === 1, `nessuna ferrata: abboccata persa – ${f(r)}`); }
-{ const r = play({ id: 'trota', early: true }); ok(r.log.early === 1, `ferrata in anticipo: il pesce scappa – ${f(r)}`); }
-{ const r = play({ id: 'trota', end: 'lake' }); ok(r.log.released === 1, `pesce liberato in acqua – ${f(r)}`); }
-{ const weak = play({ id: 'trota', power: 0 }), full = play({ id: 'trota', power: 1 }); ok(full.dist > weak.dist + 4, `la forza del gesto conta: ${weak.dist.toFixed(1)} m contro ${full.dist.toFixed(1)} m`); }
-{ seedGame(3); const n = {}; for (let i = 0; i < 4000; i++) { const q = drawFish(rand, 20); n[q.id] = (n[q.id] || 0) + 1; if (q.weight < SPECIES[q.id].w[0] || q.weight > SPECIES[q.id].w[1]) fails++; } ok(Object.keys(n).length === 6, `tutte le specie escono: ${JSON.stringify(n)}`); }
-{ let good = 0; const N = 24; for (let s = 1; s <= N; s++) { seedGame(s); const q = drawFish(rand, 20); const r = play({ id: q.id, k: (q.weight - q.species.w[0]) / (q.species.w[1] - q.species.w[0]), seed: s * 7 }); if (r.log.kept) good++; } ok(good >= N * 0.85, `giocatore bravo: ${good}/${N} pesci portati a riva`); }
-process.exit(fails ? 1 : 0);
+const setTimeout0 = () => {}, f = (r) => `lancio ${r.dist.toFixed(1)} m, attesa ${r.wait.toFixed(1)} s, lotta ${r.fight.toFixed(1)} s, tensione ${(r.maxT / 40 * 100).toFixed(0)}%`, short = (r) => Object.entries(r.log).filter(([k]) => !['click', 'ripple', 'splash'].includes(k)).map(([k, n]) => k + (n > 1 ? '×' + n : '')).join(' ');
+if (process.argv[1].endsWith('test-logic.mjs')) {
+  const best = (id) => Object.entries(SPECIES[id].like).filter(([b]) => b in BAITS && !BAITS[b].lock).sort((a, b) => b[1] - a[1])[0][0];
+  for (const [sid, S] of Object.entries(SPOTS)) for (const id of Object.keys(S.fish)) { const r = play({ spot: sid, id, bait: best(id), k: 0.35 }); ok(r.log.kept === 1, `${sid}: ${SPECIES[id].name} con ${BAITS[best(id)].name} – ${f(r)}${r.log.kept ? '' : ' – ' + short(r)}`); }
+  for (const b of Object.keys(BAITS)) { const id = Object.entries(SPECIES).sort((x, y) => (y[1].like[b] || 0) - (x[1].like[b] || 0))[0][0], sp = Object.keys(SPOTS).find((s) => SPOTS[s].fish[id]); const r = play({ spot: sp, id, bait: b, k: 0.2, seed: 5 }); ok(r.log.bite >= 1, `esca ${BAITS[b].name}: abbocca ${SPECIES[id].name} – ${f(r)}`); }
+  { const r = play({ id: 'trota', bait: 'cucchiaino', auto: true, spot: 'lago' }); ok(r.log.kept === 1, `a mani nude, senza grilletto: lancio riconosciuto dal gesto – ${f(r)}`); } { const r = play({ id: 'trota', bait: 'cucchiaino', left: true }); ok(r.log.kept === 1, `mancino – ${f(r)}`); }
+  { const r = play({ id: 'luccio', k: 1, bait: 'minnow', policy: 'brutale' }); ok(r.log.snap === 1, `luccio grosso forzato: il filo si spezza – ${f(r)}`); } { const r = play({ id: 'persico', late: true }); ok(r.log.missed >= 1, `nessuna ferrata: abboccata persa – ${f(r)}`); } { const r = play({ id: 'persico', early: true, eager: 0.05 }); ok(r.log.early >= 1, `ferrata in anticipo: pesci spaventati – ${short(r)}`); }
+  { const r = play({ id: 'trota', bait: 'cucchiaino', fate: 'release' }); ok(r.log.released === 1 && !r.log.kept, `libero dalla mano – ${short(r)}`); } { const r = play({ id: 'trota', bait: 'cucchiaino', fate: 'release', button: true }); ok(r.log.released === 1, `libero col pulsante – ${short(r)}`); } { const r = play({ id: 'trota', bait: 'cucchiaino', button: true }); ok(r.log.kept === 1 && !r.log.grab, 'tieni col pulsante, senza prenderlo in mano'); }
+  { const a = play({ id: 'persico', power: 0, late: true, max: 6 }), b = play({ id: 'persico', power: 1, late: true, max: 6 }); ok(b.dist > a.dist + 4, `la forza del gesto conta: ${a.dist.toFixed(1)} m contro ${b.dist.toFixed(1)} m`); } for (const fps of [30, 72, 120]) { const r = play({ id: 'trota', bait: 'cucchiaino', fps }); ok(r.log.kept === 1, `${fps} fps – ${f(r)}`); }
+  { let n = 0, w = []; const J = [['lago', 'verme'], ['lago', 'cucchiaino'], ['lago', 'boilie'], ['fiume', 'pane'], ['fiume', 'lombrico'], ['torrente', 'mosca'], ['torrente', 'cucchiaino'], ['mare', 'gambero'], ['mare', 'minnow'], ['mare', 'sardina']]; J.forEach(([s, b], i) => { const r = play({ spot: s, bait: b, natural: true, seed: 11 + i * 3, max: 150 }); if (r.log.bite) n++; w.push(`${s}/${b} ${r.log.bite ? r.wait.toFixed(0) + 's' : '–'}`); }); ok(n >= 8, `pesca libera, senza aiuti: abboccate in ${n}/10 (${w.join(', ')})`); }
+  for (const S of Object.values(SPOTS)) { const P = S.posts(), bad = P.filter((p) => !walkable(S, p.x, p.z) || ![5, 7, 9].some((d) => S.h(p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d) < -0.6)); ok(!bad.length, `${S.name}: ${P.length} postazioni raggiungibili e rivolte all'acqua${bad.length ? ' – NO: ' + bad.map((p) => p.name) : ''}`); }
+  { seedGame(3); let bad = 0; const n = {}; for (const S of Object.values(SPOTS)) for (let i = 0; i < 900; i++) { const q = drawFish(rand, S.fish, 'giorno', 0); n[q.id] = 1; if (!(q.weight >= q.species.w[0] && q.weight <= q.species.w[1])) bad++; } ok(Object.keys(n).length === Object.keys(SPECIES).length && !bad, `tutte le ${Object.keys(n).length} specie possono uscire`); } process.exit(fails ? 1 : 0);
+}

@@ -1,54 +1,55 @@
-// Regia della demo: una partita vera, giocata dalle mani recitate, vista dagli occhi del pescatore.
+// Regia della demo: una partita vera, a mani nude, recitata dalle mani automatiche e vista dagli occhi di chi gioca.
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep, seedGame } from '../core/noise.js';
 import { makeFish } from '../game/species.js';
+import { BAITS } from '../game/tackle.js';
 import * as save from '../game/save.js';
 
-const PATH = [ // volo d'apertura: posizione e punto guardato
-  [[-10.5, 1.5, 0.6], [7, 3.6, -30]], [[-6.2, 2.3, 6.4], [3.6, 2.9, -24]], [[-1.0, 3.1, 7.0], [0.6, 2.4, -16]], [[0, 2.42, 0.12], [0, 2.17, -10]],
-];
-
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PATH = [[[-10.5, 1.5, 0.6], [7, 3.6, -30]], [[-6.2, 2.3, 6.4], [3.6, 2.9, -24]], [[-1.0, 3.1, 7.0], [0.6, 2.4, -16]], [[0, 2.42, 0], [0, 2.17, -10]]];
 export class Director {
-  constructor(game, rig, camera) { Object.assign(this, { game, rig, camera }); this.pos = new THREE.CatmullRomCurve3(PATH.map((p) => new THREE.Vector3(...p[0])), false, 'centripetal'); this.aim = new THREE.CatmullRomCurve3(PATH.map((p) => new THREE.Vector3(...p[1])), false, 'centripetal'); }
-  start() {
-    const g = this.game, r = this.rig; seedGame(2024); save.sandbox(true); g.resetBucket(); this.j1 = this.j2 = this.j3 = false; this.hot = false; this.t = 0; this.step = 0; this.st = 0; this.fov = 62; this.zoom = 62; this.look = null; this.title = 0; this.fade = 0; this.end = 0;
-    g.setHandsVisible(false); g.logic.go('idle'); g.logic.fish = null; g.logic.forced = { wait: 1.2, from: 3.6, fish: makeFish('trota', 2.35), nibbles: 2 }; r.set('idle'); r.off = 'rest'; r.yaw = 0; r.pitch = -0.1; r.body = 0; this.log = []; this.marks = {};
-  }
-  stop() { save.sandbox(false); const g = this.game; g.logic.forced = null; g.logic.fish = null; g.logic.crank.on = false; g.logic.go('idle'); g.resetBucket(); this.rig.reelRate = 0; this.rig.pump = 0; this.rig.lean = 0; this.rig.off = 'rest'; seedGame(Date.now()); }
-  next() { this.step++; this.st = 0; this.marks[this.step] = this.t; }
-  gaze(yaw, pitch, dt, tau = 0.35) { const r = this.rig; r.yaw = damp(r.yaw, yaw, tau, dt); r.pitch = damp(r.pitch, pitch, tau, dt); }
-  gazeAt(p, dt, up = 0, tau = 0.3, max = 0.8) { const h = this.rig.head.pos, dx = p.x - h.x, dz = p.z - h.z; this.gaze(clamp(Math.atan2(-dx, -dz), -max, max), Math.atan2(p.y - h.y, Math.hypot(dx, dz)) + up, dt, tau); }
+  constructor(game, rig, camera) { Object.assign(this, { game, rig, camera }); this.pos = new THREE.CatmullRomCurve3(PATH.map((p) => V(...p[0])), false, 'centripetal'); this.aim = new THREE.CatmullRomCurve3(PATH.map((p) => V(...p[1])), false, 'centripetal'); }
+  start() { const g = this.game, r = this.rig; seedGame(2025); save.sandbox(true); this.t = 0; this.title = 0; this.end = 0; this.cap = null; this.free = null; this.fov = 64; this.zoom = 64; this.gz = { y: 0, p: -0.1, tau: 0.35 }; g.timers = []; g.msg = null; r.time = 0; r.t = 0; g.time = 0; g.logic.bait = 'verme'; g.setLure(); g.goTo('lago', 'tramonto', 0); g.fade.k = 0; g.fade.dir = 0; g.fade.fn = null; r.out.auto = true; r.right = 'rod'; r.off = 'rest'; r.set('idle'); r.yaw = 0; r.pitch = -0.1; g.menu.go('home'); this.log = []; this.gen = this.script(); }
+  stop() { save.sandbox(false); const g = this.game, s = save.load(); g.logic.forced = null; this.rig.out.auto = false; this.rig.out.palmMenu = false; this.rig.right = 'rod'; this.rig.off = 'rest'; this.rig.reelRate = 0; this.rig.pump = this.rig.lean = 0; g.logic.bait = s.bait; g.setLure(); g.timers = []; g.msg = null; g.fade.fn = null; g.goTo(s.spot, s.time, s.rain); seedGame(Date.now()); }
+  look(y, p, tau = 0.35) { this.gz = { y, p, tau }; } lookAt(v, up = 0, tau = 0.3) { const h = this.rig.head.pos, dx = v.x - h.x, dz = v.z - h.z, a = Math.atan2(-dx, -dz) - this.rig.base.yaw; this.gz = { y: Math.atan2(Math.sin(a), Math.cos(a)), p: Math.atan2(v.y - h.y, Math.hypot(dx, dz)) + up, tau }; }
+  caption(text, sec = 4) { this.cap = { text, t0: this.t, t1: this.t + sec }; }
+  *wait(s, fn) { for (let t = 0; t < s; t += this.dt) { fn?.(t); yield; } } *until(c, max, fn) { for (let t = 0; t < max && !c(); t += this.dt) { fn?.(t); yield; } }
 
-  // Pilota: molla quando il pesce tira, recupera quando riposa
-  fight(dt, greedy = false) {
-    const g = this.game, r = this.rig, F = g.fish, ten = g.tension / 40; if (!F) return; if (r.mode !== 'strike') r.set('fight'); r.off = 'crank';
-    const hot = this.hot = this.hot ? ten > 0.44 : ten > (greedy ? 0.93 : 0.66), run = F.mode === 'run' && F.sta / F.stamina > 0.15; const want = hot ? 0 : run && !greedy ? 0.35 : 1.85; r.reelRate = damp(r.reelRate, want, 0.16, dt);
-    r.pump = damp(r.pump, run ? 0.85 : 0.15 + 0.5 * (0.5 + 0.5 * Math.sin(g.time * 1.5)), 0.35, dt); r.lean = damp(r.lean, clamp(-(F.pos.x) * 0.09 - F.side * 0.25, -0.8, 0.8), 0.5, dt); this.gazeAt(F.air ? F.pos : g.logic.lure.pos, dt, 0.10, 0.3, 0.6);
+  *palm() { const r = this.rig; r.right = 'free'; r.off = 'palm'; this.look(0.24, -0.27, 0.3); yield* this.until(() => this.game.menu.show > 0.95, 4); yield* this.wait(0.45); }
+  *tap(i, hold = 0.55) { // dito sul menù: si avvicina, preme, si ritira
+    const r = this.rig, m = this.game.menu; const T = () => { const z = m.zones[i] || m.zones[0], W = m.c.width, H = m.c.height; m.mesh.updateMatrixWorld(); return { p: m.mesh.localToWorld(V(((z.x + z.w * 0.5) / W - 0.5) * m.w, (0.5 - (z.y + z.h * 0.58) / H) * m.h, 0)), n: V(0, 0, 1).applyQuaternion(m.mesh.quaternion) }; }; let z = T(); const pg = m.page; r.right = 'touch'; const go = (d) => { if (m.page === pg) z = T(); r.touch = { ...z, d }; }; yield* this.wait(0.62, () => go(0.055)); yield* this.wait(0.24, (t) => go(lerp(0.055, -0.008, t / 0.24))); yield* this.wait(0.10, () => go(-0.008)); yield* this.wait(0.25, (t) => go(lerp(0, 0.06, t / 0.25))); r.right = 'free'; yield* this.wait(hold); }
+  *close() { const r = this.rig; r.off = 'rest'; r.right = 'rod'; r.set('idle'); yield* this.wait(0.7); }
+  *cast(power, forced) { const r = this.rig, g = this.game, L = g.logic; L.forced = forced; r.right = 'rod'; r.set('idle'); this.look(0, 0.0, 0.4); yield* this.wait(0.5); r.charge(); yield* this.wait(1.05); r.cast(power); yield* this.until(() => L.state === 'fishing', 6, () => { if (L.state === 'flying') { this.lookAt(L.lure.pos, 0.04, 0.22); this.gz.p = clamp(this.gz.p, -0.5, 0.26); } }); r.off = 'crank'; r.reelRate = 0; }
+  *strike() { const g = this.game, r = this.rig; r.reelRate = 0; yield* this.until(() => !g.fish || g.fish.t > 1.05, 2, () => this.look(0, -0.05, 0.3)); r.strike(); yield* this.until(() => g.state === 'fighting', 1); }
+  *fight(jumps = 0) { // molla quando il pesce tira, recupera quando riposa
+    const g = this.game, r = this.rig; let j = jumps, hot = false; while (g.state === 'fighting') { const F = g.fish, ten = g.tension / 40, hd = Math.hypot(F.pos.x - r.base.x, F.pos.z - r.base.z); if (r.mode !== 'strike') r.set('fight'); r.off = 'crank'; hot = hot ? ten > 0.44 : ten > 0.70; const run = F.act === 'run' && F.sta / F.stamina > 0.15; r.reelRate = damp(r.reelRate, hot ? 0 : run ? 0.4 : 1.95, 0.16, this.dt); r.pump = damp(r.pump, run ? 0.85 : 0.15 + 0.5 * (0.5 + 0.5 * Math.sin(g.time * 1.5)), 0.35, this.dt); if (!F.forceJump) F.jumpIn = 99; if (j && hd < 11 && F.sta / F.stamina > 0.13 && F.sta / F.stamina < 0.8) { j--; F.forceJump = true; F.jumpIn = 0; } const c = Math.cos(r.base.yaw), s = Math.sin(r.base.yaw), lx = (F.pos.x - r.base.x) * c - (F.pos.z - r.base.z) * s; r.lean = damp(r.lean, clamp(-lx * 0.09, -0.8, 0.8), 0.5, this.dt); const a = F.air ? F.pos : g.logic.line0 || F.pos; this.lookAt(V(a.x, Math.max(-0.1, a.y), a.z), 0.06, 0.3); this.fov = F.air ? 54 : 64; yield; } this.fov = 64; r.pump = r.lean = 0; r.reelRate = 0; }
+  *land() { const g = this.game, r = this.rig; r.set('land'); r.off = 'rest'; yield* this.wait(1.7, () => { if (g.fish) this.lookAt(g.fish.pos, 0.0, 0.3); }); }
+  *choose(i) { const g = this.game, r = this.rig, b = g.choice.b[i].p.mesh; this.look(0.30, -0.20, 0.35); const go = (d) => { r.touchL = { p: b.position.clone(), n: V(0, 0, 1).applyQuaternion(b.quaternion), d }; }; go(0.12); r.off = 'touch'; yield* this.wait(0.85, () => go(0.08)); yield* this.until(() => g.state !== 'landed', 1.2, (t) => go(lerp(0.08, -0.02, clamp(t / 0.35)))); r.off = 'rest'; }
+
+  *script() {
+    const g = this.game, r = this.rig, L = g.logic; g.setHandsVisible(false); g.showHud = false;
+    // 1. apertura
+    this.free = 0; yield* this.wait(7.6, (t) => { this.free = t; this.title = smoothstep(0.7, 1.6, t) * (1 - smoothstep(4.8, 5.7, t)); if (t > 6.5) g.setHandsVisible(true); }); this.free = null; this.title = 0;
+    // 2. palmo sinistro: tecnica ed esca
+    this.caption('Guardi il palmo sinistro e il menù compare', 4.2); yield* this.palm(); yield* this.tap(1, 0.7); this.caption('Scegli la tecnica e l\'esca toccandole', 4.6); yield* this.tap(2, 0.8); yield* this.tap(2, 0.7); yield* this.close(); g.showHud = true;
+    // 3. lancio e vista subacquea
+    this.caption('Frusti la canna davvero: niente pulsanti', 3.4); yield* this.cast(0.62, { fish: makeFish('luccio', 4.6), from: 7.5, eager: 0.10, crowd: 21, ang: -0.5, hold: 9, only: true }); this.look(0, -0.04, 0.5); yield* this.wait(2.0); this.caption('Con l\'esca in acqua vedi tutto a 360°', 5);
+    let T0 = 0; const reel = () => { const v = BAITS[L.bait].vel; r.reelRate = damp(r.reelRate, Math.sin(this.t * 1.7) > -0.72 ? (v[0] + v[1]) / 2 / 0.85 : 0, 0.15, this.dt); }; yield* this.until(() => g.fish, 7.5, (t) => { reel(); T0 = t; const k = clamp(t / 6.6); this.gz = { y: Math.sin(k * Math.PI * 2) * 1.75, p: -0.06 + Math.sin(k * 9) * 0.10, tau: 0.35 }; if (g.near && g.near.interest > 0.85) this.lookAt(L.lure.pos.clone().add(g.under.root.position), 0, 0.3); }); this.look(0, -0.05, 0.4); yield* this.until(() => g.fish, 9, () => { reel(); if (g.near) g.near.eager = 1; });
+    // 4. abboccata, finestra, combattimento, scelta
+    this.caption('Abbocca: la vista si riduce in alto a sinistra', 4.6); yield* this.strike(); yield* this.fight(1); if (g.state !== 'landed') return; yield* this.land(); this.caption('Decidi tu: lo tieni o lo liberi', 3.6); yield* this.wait(1.0, () => this.look(0.0, -0.18, 0.4)); yield* this.choose(1); yield* this.wait(2.6, () => this.look(0.12, -0.12, 0.5));
+    // 5. spostarsi indicando
+    const P = g.world.spot.posts()[2]; this.caption('Indichi un punto col dito e ci arrivi', 4.4); r.aimAt = V(P.x, 0.6, P.z); r.right = 'aim'; this.lookAt(V(P.x, 1.6, P.z), 0, 0.4); yield* this.until(() => g.fade.dir > 0, 5); yield* this.wait(0.5); r.right = 'rod'; r.aimAt = null; this.look(0, 0.0, 0.4); yield* this.wait(1.0); this.look(-0.55, 0.05, 1.1); yield* this.wait(2.2);
+    // 6. torrente a mosca
+    this.caption('Quattro luoghi: lago, fiume, torrente e mare', 4); yield* this.palm(); yield* this.tap(0, 0.6); L.bait = 'ninfa'; g.setLure(); yield* this.tap(3, 0.1); yield* this.wait(0.35); yield* this.close(); this.look(-1.05, 0.06, 0.7); yield* this.wait(2.8); yield* this.cast(0.45, { fish: makeFish('trota', 1.9), from: 3.6, eager: 0.5, crowd: 13, ang: 0.5, hold: 5.5, only: true }); this.look(0, 0.08, 0.5); this.caption('Trote e temoli salgono sull\'insetto', 4); yield* this.until(() => g.fish, 12, (t) => { this.gz = { y: Math.sin(t * 0.55) * 0.55, p: 0.03, tau: 0.5 }; }); yield* this.strike(); yield* this.fight(1); if (g.state !== 'landed') return; yield* this.land(); this.caption('Puoi anche prenderlo in mano', 3.5); r.off = 'reach'; yield* this.until(() => g.state === 'held', 3, () => { if (g.fish) this.lookAt(g.fish.pos, -0.02, 0.3); }); r.set('show'); r.off = 'hold'; this.look(0.02, -0.22, 0.45); yield* this.wait(3.0); r.off = 'drop'; this.lookAt(g.env.cooler.clone().add(V(0, 0.4, 0)), 0, 0.35); yield* this.until(() => g.state === 'idle', 4); r.off = 'rest'; r.set('idle'); yield* this.wait(1.5);
+    // 7. mare, sul fondo
+    g.travel('mare'); yield* this.wait(0.3); L.bait = 'sardina'; g.setLure(); r.snap = true; this.look(-0.75, 0.05, 0.05); yield* this.wait(0.7); this.look(-0.25, 0.02, 1.3); yield* this.wait(2.6); yield* this.cast(0.5, { fish: makeFish('cernia', 9.5), from: 5, eager: 0.02, crowd: 24, ang: 0.3, hold: 99 }); this.caption('Il mare: fondale, posidonia e branchi', 4.4); yield* this.wait(8.6, (t) => { this.gz = { y: -Math.sin(t * 0.62) * 1.25, p: 0.02 + Math.sin(t * 0.8) * 0.12, tau: 0.5 }; }); L.reset();
+    // 8. novità: meteo e notte
+    this.caption('Novità: ora del giorno e meteo', 7.5); g.cut(() => { g.goTo('fiume', 'tramonto', 1); }); yield* this.wait(0.26); this.look(-1.15, 0.0, 0.02); yield* this.wait(0.5); this.look(-0.35, 0.0, 1.8); yield* this.wait(3.6); g.cut(() => { g.goTo('lago', 'notte', 0); }); yield* this.wait(0.26); this.look(0.55, 0.12, 0.02); yield* this.wait(0.5); this.look(-0.25, 0.04, 1.8); yield* this.wait(3.6);
+    // 9. bestiario e missioni
+    const s = save.load(); Object.assign(s.count, { persico: 4, scardola: 2, cavedano: 1, orata: 1, sgombro: 3, carpa: 1, temolo: 1 }); for (const [k, v] of Object.entries({ persico: 0.9, scardola: 0.62, cavedano: 1.4, orata: 1.8, sgombro: 0.7, carpa: 6.4, temolo: 0.8 })) s.best[k] ||= v; this.caption('Bestiario di 18 specie e, novità, le missioni', 6.5); yield* this.palm(); yield* this.tap(3, 1.7); g.menu.go('home'); yield* this.wait(0.35); yield* this.tap(4, 1.9);
+    yield* this.close(); this.look(0, 0.06, 0.8); yield* this.wait(5.2, (t) => { this.end = smoothstep(0.2, 1.4, t); });
   }
   update(dt) {
-    const g = this.game, r = this.rig, L = g.logic; this.t += dt; this.st += dt; const s = this.st, bobber = L.lure.pos; let fov = 62, free = false;
-    switch (this.step) {
-      case 0: free = true; this.title = smoothstep(0.7, 1.6, s) * (1 - smoothstep(4.6, 5.5, s)); g.showHud = false; if (s > 6.6) g.setHandsVisible(true); if (s > 8) this.next(); break;
-      case 1: // sguardo al secchio e alla bacheca
-        if (s < 1.7) this.gaze(0.98, -0.30, dt, 0.38); else if (s < 3.1) this.gaze(-0.30, -0.12, dt, 0.42); else this.gaze(0.0, -0.05, dt, 0.35); if (s > 3.3) { g.showHud = true; } if (s > 4.6) this.next(); break;
-      case 2: if (s - dt <= 0) r.charge(); this.gaze(0.04, 0.02, dt); if (s > 1.35 && r.mode === 'wind') r.cast(0.45); if (g.state === 'flying') this.gazeAt(bobber, dt, 0.02, 0.2); if (g.state === 'waiting') this.next(); break;
-      case 3: r.off = 'crank'; r.reelRate = 0; this.gazeAt(bobber, dt, s > 1.6 ? 0.02 : 0.06, 0.4); fov = s > 1.0 ? 36 : 62; if (g.fish?.mode === 'bite') { fov = 44; if (g.fish.t > 0.62) { r.strike(); this.next(); } } break;
-      case 4: fov = g.fish?.air ? 40 : 60; this.fight(dt); if (g.fish) { const hd = Math.hypot(g.fish.pos.x, g.fish.pos.z); if (!g.fish.forceJump) g.fish.jumpIn = 99; if (hd < 10 && !this.j1) { this.j1 = true; g.fish.forceJump = true; g.fish.jumpIn = 0; } if (hd < 7 && !this.j2 && g.fish.sta / g.fish.stamina > 0.13) { this.j2 = true; g.fish.forceJump = true; g.fish.jumpIn = 0; } } if (g.state === 'landed') this.next(); if (g.state === 'idle') return false; break;
-      case 5: r.set('land'); r.reelRate = 0; r.off = s > 1.9 ? 'reach' : 'rest'; if (g.fish) this.gazeAt(g.fish.pos, dt, -0.03, 0.3); if (g.state === 'held') this.next(); if (s > 9) return false; break;
-      case 6: r.set('show'); r.off = 'hold'; this.gaze(-0.10, -0.27, dt, 0.5); if (s > 4.4) { r.off = 'bucket'; this.gaze(0.42, -0.62, dt, 0.35); } if (s > 5.6) r.off = 'open'; if (g.state === 'idle' && s > 6.7) { this.fade = 0; this.next(); } if (s > 12) return false; break;
-      case 7: // passa il tempo: secondo lancio, la leggenda
-        r.set('idle'); r.off = 'rest'; this.gaze(0.5, -0.22, dt, 0.5); if (s > 1.2) this.gaze(-0.08, -0.02, dt, 0.35); if (s > 2.0) { L.forced = { wait: 0.2, from: 3, fish: makeFish('dorata', 7.4), nibbles: 1 }; this.next(); } break;
-      case 8: if (s - dt <= 0) r.charge(); this.gaze(-0.05, 0.02, dt); if (s > 1.0 && r.mode === 'wind') r.cast(0.4); if (g.state === 'flying') this.gazeAt(bobber, dt, 0.02, 0.2); if (g.state === 'waiting') this.next(); break;
-      case 9: r.off = 'crank'; r.reelRate = 0; this.gazeAt(bobber, dt, 0.03, 0.4); fov = s > 0.6 ? 38 : 62; if (g.fish?.mode === 'bite') { fov = 44; if (g.fish.t > 0.5) { r.strike(); this.next(); } } break;
-      case 10: fov = g.fish?.air ? 40 : 60; this.fight(dt, s > 2.6 && s < 6.2); if (g.fish && s > 6 && Math.hypot(g.fish.pos.x, g.fish.pos.z) < 10 && !this.j3 && g.fish.sta / g.fish.stamina > 0.12) { this.j3 = true; g.fish.forceJump = true; g.fish.jumpIn = 0; } if (g.state === 'landed') this.next(); if (g.state === 'idle') return false; break;
-      case 11: r.set('land'); r.reelRate = 0; r.off = s > 2.0 ? 'reach' : 'rest'; if (g.fish) this.gazeAt(g.fish.pos, dt, -0.03, 0.3); if (g.state === 'held') this.next(); if (s > 9) return false; break;
-      case 12: r.set('show'); r.off = 'hold'; this.gaze(-0.10, -0.25, dt, 0.5); if (s > 4.6) { this.end = smoothstep(4.6, 6.0, s); } if (s > 8.4) return false; break;
-      default: return false;
-    }
-    g.update(dt, r.update(dt, g));
-    this.zoom = damp(this.zoom, fov, 0.38, dt); const C = this.camera;
-    if (free) { const k = smoothstep(0, 1, clamp(s / 7.4)) ; const e = lerp(clamp(s / 7.4), k, 0.75); C.position.copy(this.pos.getPoint(e)); const a = this.aim.getPoint(e); C.lookAt(a); const w = smoothstep(6.4, 7.9, s); C.quaternion.slerp(r.head.quat, w); C.position.lerp(r.head.pos, w); } else { C.position.copy(r.head.pos); C.quaternion.copy(r.head.quat); }
-    const v = innerWidth < innerHeight ? this.zoom * 1.15 : this.zoom; if (Math.abs(C.fov - v) > 1e-3) { C.fov = v; C.updateProjectionMatrix(); }
-    return true;
+    const g = this.game, r = this.rig, C = this.camera, Z = this.gz; this.dt = dt; this.t += dt; if (this.gen.next().done) return false; const d = Math.abs(Z.y - r.yaw) > 6 ? 0 : Z.y; r.yaw = damp(r.yaw, d, Z.tau, dt); r.pitch = damp(r.pitch, Z.p, Z.tau, dt); g.update(dt, r.update(dt, g)); this.zoom = damp(this.zoom, this.fov, 0.3, dt);
+    if (this.free !== null) { const s = this.free, q = clamp(s / 7.4), e = lerp(q, smoothstep(0, 1, q), 0.75), w = smoothstep(6.3, 7.5, s); C.position.copy(this.pos.getPoint(e)); C.lookAt(this.aim.getPoint(e)); C.quaternion.slerp(r.head.quat, w); C.position.lerp(r.head.pos, w); } else { C.position.copy(r.head.pos); C.quaternion.copy(r.head.quat); } const v = innerWidth < innerHeight ? this.zoom * 1.15 : this.zoom; if (Math.abs(C.fov - v) > 1e-3) { C.fov = v; C.updateProjectionMatrix(); } return true;
   }
 }

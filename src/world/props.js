@@ -1,119 +1,71 @@
-// Pontile, lanterne, secchio, barca, baita.
+// Costruzioni e oggetti: pontile, pedana, molo, ponte, cascata, faro, baita, barca, cassetta del pesce.
 import * as THREE from 'three';
 import { makeRng } from '../core/noise.js';
-import { DECK_Y, uTime } from '../core/config.js';
-import { waveHeight } from './water.js';
-import { heightAt } from './terrain.js';
-import { CABIN } from './flora.js';
+import { waveHeight, normalTexture } from './water.js';
+import { CAB as CABIN, SPOTS } from './spots.js';
 import { paint, place, merge, box, cyl } from './geo.js';
-import { BUCKET } from './layout.js';
-import { woodTexture, glowTexture } from './textures.js';
+import { T, rockMaterial } from './materials.js';
+import { patch } from './atmosphere.js';
 
-let woodT; const wood = () => (woodT ||= woodTexture());
-export const woodMat = (o = {}) => new THREE.MeshStandardMaterial({ map: wood(), bumpMap: wood(), bumpScale: 0.7, vertexColors: true, roughness: 0.86, ...o });
+export function canvasTexture(w, h, draw, srgb = true) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+let glowT; export const glowTexture = () => (glowT ||= canvasTexture(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.55)'); g.addColorStop(0.45, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }));
 
-// Assegna UV "da falegname": fibra lungo il lato più lungo, con scostamento casuale per tavola.
-function plank(w, h, d, r, scale = 1.3) {
-  const g = box(w, h, d).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, ox = r() * 9, oy = r() * 9;
-  const L = w >= d && w >= h ? 0 : d >= h ? 2 : 1;
-  for (let i = 0; i < p.count; i++) {
-    const P = [p.getX(i), p.getY(i), p.getZ(i)], N = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs);
-    const f = N[0] > 0.5 ? 0 : N[1] > 0.5 ? 1 : 2, o = [0, 1, 2].filter((k) => k !== f);
-    const a = o.includes(L) ? L : o[0], b = o.find((k) => k !== a);
-    u.setXY(i, P[a] / scale + ox, P[b] / scale * 1.6 + oy);
+// legno fotografico: ogni tavola usa una sola asse della foto (sono sei per immagine)
+let wm; export const woodMat = () => (wm ||= new THREE.MeshStandardMaterial({ map: T.tavole, normalMap: T.tavole_n, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, roughness: 0.88, color: 0xffffff }));
+let pm; export const paintedMat = () => (pm ||= new THREE.MeshStandardMaterial({ map: T.legno, vertexColors: true, roughness: 0.6, color: 0xffffff, side: THREE.DoubleSide }));
+export function plank(w, h, d, r) {
+  const g = box(w, h, d).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, L = w >= d && w >= h ? 0 : d >= h ? 2 : 1, row = Math.floor(r() * 6), ox = r();
+  for (let i = 0; i < p.count; i++) { const P = [p.getX(i), p.getY(i), p.getZ(i)], N = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs), D = [w, h, d], f = N[0] > 0.5 ? 0 : N[1] > 0.5 ? 1 : 2, o = [0, 1, 2].filter((k) => k !== f), a = o.includes(L) ? L : o[0], b = o.find((k) => k !== a), t = P[b] / D[b] + 0.5; u.setXY(i, P[a] / 1.5 + ox, (row + 0.16 + t * 0.70 * Math.min(1, D[b] / 0.15)) / 6.06 + 0.012); } return g;
+}
+const G = (v) => new THREE.Color(v, v, v);
+export class Deck { // piattaforma di assi su pali
+  constructor(P, o = {}) {
+    this.group = new THREE.Group(); const r = makeRng(17), W = P.x1 - P.x0, cx = (P.x0 + P.x1) / 2, parts = [], y = P.y; for (let z = P.z0 - 0.03; z < P.z1;) { const w = 0.135 + r() * 0.03; parts.push(paint(place(plank(W + (r() - 0.5) * 0.09, 0.038, w, r), cx + (r() - 0.5) * 0.03, y - 0.019 + (r() - 0.5) * 0.007, z + w / 2, (r() - 0.5) * 0.012, (r() - 0.5) * 0.012, (r() - 0.5) * 0.006), G(0.80 + r() * 0.42))); z += w + 0.011; }
+    for (const x of [P.x0 + 0.28, P.x1 - 0.28]) for (let z = P.z0; z < P.z1; z += 3) parts.push(paint(place(plank(0.11, 0.16, Math.min(3, P.z1 - z), r), x, y - 0.12, z + Math.min(3, P.z1 - z) / 2), G(0.55)));
+    this.posts = []; const step = o.step || 2.55, posts = []; for (let z = P.z0 + 0.14, i = 0; z < P.z1; z += step, i++) for (const s of [-1, 1]) { const x = cx + s * (W / 2 + 0.05), top = y + (i === 0 ? 0.62 : 0.52), h = top + (o.deep || 6.5), g = cyl(0.077, 0.084, h, 14), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * 1, u.getY(k) * h / 0.9); posts.push(paint(place(g, x, top - h / 2, z, 0, r() * 6, 0), '#fff', (c, X, Y) => c.setScalar(Y > top - 0.012 ? 1.35 : Y < 0.22 ? 0.36 : 0.92))); this.posts.push({ x, z, top, s }); }
+    const ropes = []; if (o.rope !== false) for (const s of [-1, 1]) { const Q = this.posts.filter((q) => q.s === s); for (let i = 0; i < Q.length - 1; i++) { const a = new THREE.Vector3(Q[i].x, y + 0.4, Q[i].z), b = new THREE.Vector3(Q[i + 1].x, y + 0.4, Q[i + 1].z), m = a.clone().lerp(b, 0.5); m.y -= 0.2; const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 18, 0.017, 7), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * 16, u.getY(k) * 1.5); ropes.push(paint(g, '#d9b98a')); for (const z of [Q[i].z, Q[i + 1].z]) ropes.push(paint(place(new THREE.TorusGeometry(0.092, 0.018, 7, 18), a.x, y + 0.4, z, Math.PI / 2, 0, 0), '#cfae7e')); } }
+    const add = (l, m) => { if (!l.length) return; const q = new THREE.Mesh(merge(l), m); q.castShadow = q.receiveShadow = true; this.group.add(q); }; add(parts, woodMat()); add(posts, new THREE.MeshStandardMaterial({ map: T.cort_oak, normalMap: T.cort_oak_n, vertexColors: true, roughness: 0.95 })); add(ropes, new THREE.MeshStandardMaterial({ map: T.corda, vertexColors: true, roughness: 0.95 }));
+    this.lanterns = []; const Q = this.posts; (o.lanterns || []).forEach((i) => Q[i] && this.lantern(Q[i].x, Q[i].top, Q[i].z));
   }
-  return g;
+  lantern(x, y, z) {
+    const g = new THREE.Group(); g.position.set(x, y, z); const d = '#2a2725', m = new THREE.Mesh(merge([paint(place(cyl(0.066, 0.075, 0.03, 12), 0, 0.015, 0), d), paint(place(cyl(0.02, 0.085, 0.06, 12), 0, 0.235, 0), d), paint(place(cyl(0.022, 0.022, 0.03, 8), 0, 0.27, 0), d), paint(place(new THREE.TorusGeometry(0.03, 0.005, 6, 18), 0, 0.31, 0), d), ...[0, 1, 2, 3].map((i) => paint(place(cyl(0.005, 0.005, 0.18, 6), Math.cos(i * 1.571 + 0.78) * 0.062, 0.12, Math.sin(i * 1.571 + 0.78) * 0.062), d))]), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.4 })); m.castShadow = true;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10).scale(1, 2, 1).translate(0, 0.09, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.4, 1.3), fog: false })), glass = new THREE.Mesh(cyl(0.05, 0.052, 0.17, 16, true).translate(0, 0.12, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.52, 0.18), transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide, fog: false })), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(1.0, 0.5, 0.16), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.scale.setScalar(0.9); halo.position.y = 0.12; g.add(m, fl, glass, halo); this.group.add(g); this.lanterns.push({ fl, halo, glass });
+  }
+  update(t, night) { this.lanterns.forEach((l, i) => { const f = 0.92 + 0.08 * Math.sin(t * 9 + i * 4) * Math.sin(t * 5.3 + i) + 0.03 * Math.sin(t * 23); l.halo.material.opacity = (0.32 + night * 0.6) * f; l.halo.scale.setScalar(0.9 + night * 0.9); l.fl.scale.set(1, f, 1); }); }
 }
 
-export class Pier {
-  constructor(envGlow) {
-    this.group = new THREE.Group();
-    const r = makeRng(17), parts = [], z0 = -1.45, z1 = 14.5, W = 2.3;
-    const tone = (v = 1) => new THREE.Color().setHSL(0.075 + r() * 0.02, 0.20 + r() * 0.13, (0.40 + r() * 0.17) * v);
-    for (let z = z0; z < z1;) {
-      const w = 0.125 + r() * 0.03;
-      parts.push(paint(place(plank(W + (r() - 0.5) * 0.09, 0.036, w, r), (r() - 0.5) * 0.03, DECK_Y - 0.018 + (r() - 0.5) * 0.006, z + w / 2, (r() - 0.5) * 0.012, (r() - 0.5) * 0.012, (r() - 0.5) * 0.006), tone()));
-      z += w + 0.011;
-    }
-    for (const x of [-0.85, 0.85]) parts.push(paint(place(plank(0.11, 0.16, z1 - z0, r), x, DECK_Y - 0.12, (z0 + z1) / 2), tone(0.7)));
-    this.posts = [];
-    const post = (x, z, top, rad = 0.082) => {
-      const h = top + 2.6, g = cyl(rad * 0.93, rad, h, 12); const u = g.attributes.uv;
-      for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i) * h / 1.3 + z, u.getX(i) * 1.1);
-      parts.push(paint(place(g, x, top - h / 2, z, 0, r() * 6, 0), tone(0.8), (c, X, Y) => { if (Y < 0.24) c.multiplyScalar(0.42); }));
-      this.posts.push({ x, z, top });
-    };
-    const zs = [-1.28, 1.25, 3.8, 6.4, 9, 11.6];
-    zs.forEach((z, i) => { for (const s of [-1, 1]) post(s * (W / 2 + 0.05), z, DECK_Y + (i === 0 ? (s < 0 ? 0.66 : 0.62) : 0.52)); });
-    // corda fra i pali (non davanti: lì si pesca)
-    for (const s of [-1, 1]) for (let i = 0; i < zs.length - 1; i++) {
-      const a = new THREE.Vector3(s * (W / 2 + 0.05), DECK_Y + 0.4, zs[i]), b = a.clone().setZ(zs[i + 1]), m = a.clone().lerp(b, 0.5); m.y -= 0.2;
-      parts.push(paint(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.016, 6), '#b79b6c'));
-      for (const z of [zs[i], zs[i + 1]]) parts.push(paint(place(new THREE.TorusGeometry(0.09, 0.017, 6, 14), a.x, DECK_Y + 0.4, z, Math.PI / 2, 0, 0), '#a78a5c'));
-    }
-    const mesh = new THREE.Mesh(merge(parts), woodMat()); mesh.castShadow = mesh.receiveShadow = true;
-    this.group.add(mesh);
-
-    // lanterna sul palo di sinistra
-    this.lanterns = [];
-    this.lantern(-(W / 2 + 0.05), DECK_Y + 0.66, -1.28, envGlow);
-    this.lantern((W / 2 + 0.05), DECK_Y + 0.52, 3.8, envGlow);
-    this.group.add(this.tackle(r));
-  }
-
-  lantern(x, y, z, glow) {
-    const g = new THREE.Group(); g.position.set(x, y, z);
-    const metal = merge([
-      paint(place(cyl(0.066, 0.075, 0.03, 8), 0, 0.015, 0), '#2d2a28'), paint(place(cyl(0.02, 0.085, 0.06, 8), 0, 0.235, 0), '#2d2a28'),
-      paint(place(cyl(0.022, 0.022, 0.03, 8), 0, 0.27, 0), '#2d2a28'), paint(place(new THREE.TorusGeometry(0.03, 0.005, 6, 14), 0, 0.31, 0), '#2d2a28'),
-      ...[0, 1, 2, 3].map((i) => paint(place(cyl(0.005, 0.005, 0.18, 5), Math.cos(i * 1.571 + 0.78) * 0.062, 0.12, Math.sin(i * 1.571 + 0.78) * 0.062), '#2d2a28')),
-    ]);
-    const m = new THREE.Mesh(metal, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.45 })); m.castShadow = true; g.add(m);
-    const glass = new THREE.Mesh(cyl(0.05, 0.052, 0.17, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.55, 0.5) })); glass.position.y = 0.12; g.add(glass);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(1.0, 0.5, 0.16), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 }));
-    halo.scale.setScalar(0.95); halo.position.y = 0.12; g.add(halo);
-    this.group.add(g); this.lanterns.push({ glass, halo });
-  }
-
-  tackle(r) { // cassetta e sgabello
-    const p = [], c = (v) => new THREE.Color(v), g = new THREE.Group();
-    const T = (geo, col) => p.push(paint(geo, c(col)));
-    T(place(plank(0.4, 0.17, 0.23, r), 0.82, DECK_Y + 0.085, 0.28, 0, 0.35, 0), '#2f6a63');
-    T(place(plank(0.42, 0.035, 0.25, r), 0.82, DECK_Y + 0.185, 0.28, 0, 0.35, 0), '#28564f');
-    T(place(cyl(0.012, 0.012, 0.17, 6), 0.82, DECK_Y + 0.235, 0.28, 0, 0.35, Math.PI / 2), '#c8a24a');
-    for (const s of [-1, 1]) T(place(box(0.03, 0.05, 0.012), 0.82 + s * 0.1 - 0.04, DECK_Y + 0.165, 0.28 - 0.122 - s * 0.035, 0, 0.35, 0), '#d2ab50');
-    T(place(cyl(0.17, 0.16, 0.035, 20), -0.72, DECK_Y + 0.43, 1.7), '#8a5d3a');
-    for (let i = 0; i < 3; i++) { const a = i * 2.094; T(place(cyl(0.016, 0.02, 0.44, 7), -0.72 + Math.cos(a) * 0.13, DECK_Y + 0.21, 1.7 + Math.sin(a) * 0.13, Math.sin(a) * 0.16, 0, -Math.cos(a) * 0.16), '#6f4a2e'); }
-    const m = new THREE.Mesh(merge(p), woodMat({ roughness: 0.62 })); m.castShadow = m.receiveShadow = true; g.add(m);
-    return g;
-  }
-
-  update(t) {
-    this.lanterns.forEach((l, i) => {
-      const f = 0.92 + 0.08 * Math.sin(t * 9 + i * 4) * Math.sin(t * 5.3 + i) + 0.03 * Math.sin(t * 23);
-      l.halo.material.opacity = 0.55 * f; l.glass.material.color.setRGB(3.2 * f, 1.55 * f, 0.5 * f);
-    });
+export class Cooler { // cassetta del pesce: segue chi gioca a ogni spostamento
+  constructor() {
+    const g = this.group = new THREE.Group(), r = makeRng(5), p = [], W = 0.52, D = 0.34, H = 0.27; for (const [w, h, d, x, y, z] of [[W, H, 0.018, 0, H / 2, D / 2], [W, H, 0.018, 0, H / 2, -D / 2], [0.018, H, D, W / 2, H / 2, 0], [0.018, H, D, -W / 2, H / 2, 0], [W, 0.018, D, 0, 0.009, 0]]) for (let k = 0; k < (h > 0.1 ? 2 : 1); k++) p.push(paint(place(h > 0.1 ? plank(w, h / 2 - 0.004, d, r) : plank(w, h, d, r), x, h > 0.1 ? h / 4 + k * h / 2 : y, z), G(0.95 + r() * 0.3))); const m = new THREE.Mesh(merge(p), woodMat()); m.castShadow = m.receiveShadow = true; g.add(m);
+    const s = [], a = '#a8a49b'; for (const x of [-1, 1]) { s.push(paint(place(new THREE.TorusGeometry(0.05, 0.006, 6, 16, Math.PI), x * (W / 2 + 0.012), 0.17, 0, 0, Math.PI / 2, 0), a)); for (const z of [-1, 1]) s.push(paint(place(box(0.02, H + 0.004, 0.02), x * W / 2, H / 2, z * D / 2), a)); } const q = new THREE.Mesh(merge(s), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.4 })); q.castShadow = true; g.add(q);
+    const ice = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.026, 0), new THREE.MeshStandardMaterial({ color: '#dff1f6', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.86, flatShading: true }), 90), o = new THREE.Object3D(); for (let i = 0; i < 90; i++) { o.position.set((r() - 0.5) * (W - 0.07), 0.155 + r() * 0.03, (r() - 0.5) * (D - 0.07)); o.rotation.set(r() * 6, r() * 6, r() * 6); o.scale.setScalar(0.7 + r() * 0.7); o.updateMatrix(); ice.setMatrixAt(i, o.matrix); } g.add(ice);
   }
 }
 
-export { BUCKET };
-export function buildBucket() {
-  const g = new THREE.Group(), r = makeRng(5), p = []; g.position.set(BUCKET.x, DECK_Y, BUCKET.z);
-  const n = 16, H = BUCKET.h, R0 = 0.155, R1 = BUCKET.r;
-  for (let i = 0; i < n; i++) { // doghe
-    const a = i / n * Math.PI * 2, q = plank(0.074, H, 0.017, r, 0.6), tilt = Math.atan2(R1 - R0, H), P = q.attributes.position;
-    for (let k = 0; k < P.count; k++) P.setX(k, P.getX(k) * (0.82 + (P.getY(k) / H + 0.5) * 0.24));
-    q.computeVertexNormals(); place(q, 0, 0, 0, tilt, 0, 0); place(q, 0, H / 2, (R0 + R1) / 2); place(q, 0, 0, 0, 0, a, 0);
-    p.push(paint(q, new THREE.Color().setHSL(0.075 + r() * 0.015, 0.42, 0.38 + r() * 0.12)));
+export class Bridge { // ponte di pietra ad arco
+  constructor(x, z0, z1) {
+    this.group = new THREE.Group(); const n = 34, L = Math.abs(z1 - z0), W = 3.4, pos = [], idx = [], top = (t) => 3.0 + Math.sin(t * Math.PI) * 1.5, under = (t) => { const q = (t * 2) % 1, c = Math.abs(q * 2 - 1); return c > 0.90 ? -2.5 : Math.sqrt(1 - (c / 0.90) ** 2) * (2.3 + Math.sin(t * Math.PI) * 1.2) - 0.2; };
+    const face = (s) => { const b = pos.length / 3; for (let i = 0; i <= n * 3; i++) { const t = i / (n * 3); pos.push(s * W / 2, top(t) + 0.75, z0 + (z1 - z0) * t, s * W / 2, under(t), z0 + (z1 - z0) * t); } for (let i = 0; i < n * 3; i++) { const a = b + i * 2; s > 0 ? idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }; face(1); face(-1);
+    const strip = (fy, x0, x1, fl) => { const b = pos.length / 3; for (let i = 0; i <= n * 3; i++) { const t = i / (n * 3), y = fy(t), z = z0 + (z1 - z0) * t; pos.push(x0, y, z, x1, y, z); } for (let i = 0; i < n * 3; i++) { const a = b + i * 2; fl ? idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) : idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }; strip(under, -W / 2, W / 2, 0); strip(top, -W / 2 + 0.35, W / 2 - 0.35, 1); strip((t) => top(t) + 0.75, -W / 2, -W / 2 + 0.35, 1); strip((t) => top(t) + 0.75, W / 2 - 0.35, W / 2, 1);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = rockMaterial(3, [0.92, 0.88, 0.80], 0.55, 'rock-b'); m.side = THREE.DoubleSide; const M = new THREE.Mesh(g, m); this.group.add(M); this.group.position.x = x;
+    const r = makeRng(4), st = []; for (let i = 0; i < 150; i++) { const k = i % 75, arch = Math.floor(k / 37.5), q = (k % 37.5) / 37.5 * Math.PI, side = i < 75 ? 1 : -1, zc = z0 + (z1 - z0) * (arch * 0.5 + 0.25), R = L * 0.25 * 0.90, tt = arch * 0.5 + 0.25 + Math.cos(q) * 0.225, ry = 2.3 + Math.sin(tt * Math.PI) * 1.2; st.push(paint(place(box(0.16, 0.42, 0.34), side * (W / 2 + 0.03), Math.sin(q) * (ry + 0.12) - 0.2, zc + Math.cos(q) * (R + 0.15), Math.PI / 2 - q, 0, 0), '#fff')); } const sm = new THREE.Mesh(merge(st), rockMaterial(3, [1.12, 1.06, 0.96], 0.8, 'rock-s')); this.group.add(sm);
   }
-  p.push(paint(place(cyl(R0, R0, 0.015, 20), 0, 0.02, 0), '#5a4028'));
-  const wm = new THREE.Mesh(merge(p), woodMat()); wm.castShadow = wm.receiveShadow = true; g.add(wm);
-  const m = [];
-  for (const y of [0.07, 0.235]) { const rr = R0 + (R1 - R0) * (y / H) + 0.011; m.push(paint(cyl(rr + 0.003, rr, 0.026, 32, true).translate(0, y, 0), '#8f8a80')); }
-  const arc = new THREE.TorusGeometry(R1 + 0.012, 0.006, 6, 24, Math.PI); m.push(paint(place(arc, 0, H - 0.03, 0, -1.1, 0.5, 0), '#8f8a80'));
-  const mm = new THREE.Mesh(merge(m), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.42, side: THREE.DoubleSide })); mm.castShadow = true; g.add(mm);
-  const w = new THREE.Mesh(new THREE.CircleGeometry(0.183, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#16343a', roughness: 0.06, metalness: 0.2 })); w.position.y = 0.235; g.add(w);
-  return g;
+}
+
+export class Waterfall {
+  constructor(f, water) {
+    this.f = f; this.water = water; const g = this.group = new THREE.Group(); g.position.set(f.x, 0, f.z); const n = 28, m = 14, pos = [], uv = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const t = j / n, s = i / m * 2 - 1, y = f.h * (1 - t * t * 0.96 - t * 0.04) , out = -0.4 - 1.5 * Math.sqrt(t) - Math.cos(s * 1.4) * 0.35; pos.push(out + 1.0, y + 0.25 * (1 - t), s * f.w * 0.5 * (0.72 + 0.34 * t)); uv.push(i / m, t); } for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, b = a + 1, c = a + m + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G2.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G2.setIndex(idx); G2.computeVertexNormals();
+    this.mat = patch(new THREE.MeshLambertMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), 'fall', (s) => { s.uniforms.tN = { value: normalTexture() }; s.vertexShader = 'varying vec2 vF;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF=uv;'); s.fragmentShader = 'varying vec2 vF; uniform sampler2D tN; uniform float uTimeF;\n' + s.fragmentShader.replace('#include <map_fragment>', `{ float t=uTimeF; float a=texture2D(tN,vec2(vF.x*1.3,vF.y*.55-t*.62)).z, b=texture2D(tN,vec2(vF.x*3.7+.3,vF.y*.9-t*.95)).z, c=texture2D(tN,vec2(vF.x*8.,vF.y*.7-t*1.2)).z; float k=smoothstep(.34,.68,a*.45+b*.4+c*.3+vF.y*.10); float ed=smoothstep(0.,.16,vF.x)*smoothstep(1.,.84,vF.x); ed*=smoothstep(.0,.25,ed+a-.35); diffuseColor=vec4(mix(vec3(.30,.44,.46),vec3(1.05,1.10,1.12),k),(.50+.50*k)*ed); }`); s.uniforms.uTimeF = s.uniforms.uTime; }); g.add(new THREE.Mesh(G2, this.mat));
+    this.mist = []; const sm = new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(0.85, 0.9, 0.95), transparent: true, depthWrite: false, fog: false }); for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(sm.clone()); g.add(s); this.mist.push(s); } this.next = 0;
+  }
+  update(t, light) { this.mist.forEach((s, i) => { const k = (t * (0.22 + (i % 5) * 0.03) + i / 16) % 1; s.position.set(-1.4 - k * 2.2 - (i % 3) * 0.3, 0.2 + k * (0.9 + (i % 4) * 0.35), Math.sin(i * 2.4) * (1.5 + k)); s.scale.setScalar(1.0 + k * 2.6); s.material.opacity = 0.30 * light * Math.sin(Math.PI * k); }); if (t > this.next || t < this.next - 1) { this.next = t + 0.45; this.water.ripple(this.f.x - 1.9 + Math.sin(t * 5) * 0.5, this.f.z + Math.sin(t * 7.7) * 1.2, 0.8); } }
+}
+
+export class Lighthouse {
+  constructor(x, z, spot) { const y = spot.h(x, z) - 0.6, g = this.group = new THREE.Group(); g.position.set(x, y, z); const p = [], P = (geo, c) => p.push(paint(geo, c)); const pr = [[2.7, 0], [2.6, 0.5], [2.15, 0.6], [1.45, 13.5], [1.9, 13.9], [1.9, 14.3], [0, 14.3]].map(([a, b]) => new THREE.Vector2(a, b)); const tw = new THREE.LatheGeometry(pr, 28); p.push(paint(tw.toNonIndexed(), '#efe9dd', (c, X, Y) => { if ((Y > 4.2 && Y < 7) || (Y > 9.6 && Y < 12.2)) c.set('#a8372b'); if (Y < 0.55) c.set('#8b857a'); })); P(place(cyl(1.0, 1.0, 1.7, 16), 0, 15.1, 0), '#26343a'); P(place(cyl(0.1, 1.35, 1.0, 16), 0, 16.4, 0), '#8f2f26'); for (let i = 0; i < 16; i++) P(place(cyl(0.025, 0.025, 0.9, 5), Math.cos(i / 16 * 6.283) * 1.8, 14.75, Math.sin(i / 16 * 6.283) * 1.8), '#30302f'); P(place(new THREE.TorusGeometry(1.8, 0.03, 5, 32), 0, 15.2, 0, Math.PI / 2, 0, 0), '#30302f'); P(place(box(1.0, 2.0, 0.3), 0, 1.6, 2.25), '#3f5a63'); p.forEach((q, i) => { p[i] = q.index ? q.toNonIndexed() : q; }); g.add(new THREE.Mesh(merge(p), new THREE.MeshLambertMaterial({ vertexColors: true })));
+    this.beam = new THREE.Group(); this.beam.position.y = 15.1; const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 } }, vertexShader: 'varying float d; varying vec3 n,v; void main(){ d=uv.y; vec4 m=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; v=-m.xyz; gl_Position=projectionMatrix*m; }', fragmentShader: 'varying float d; varying vec3 n,v; uniform float k; void main(){ float f=pow(abs(dot(normalize(n),normalize(v))),2.); gl_FragColor=vec4(vec3(1.,.86,.6)*k*f*pow(d,2.2)*.7,1.); }' }); for (const s of [0, Math.PI]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 7, 90, 20, 1, true).translate(0, -45, 0).rotateX(-Math.PI / 2).rotateY(s), bm); this.beam.add(c); } this.bm = bm; const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(2.4, 1.8, 0.9), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); h.scale.setScalar(7); h.position.y = 15.1; this.halo = h; g.add(this.beam, h); }
+  update(t, night) { this.beam.rotation.y = t * 0.55; this.bm.uniforms.k.value = 0.05 + night * 0.95; this.halo.material.opacity = 0.15 + night * 0.85; }
 }
 
 export class Boat {
@@ -146,7 +98,7 @@ export class Boat {
       p.push(paint(place(cyl(0.018, 0.018, 1.9, 8), s * 0.22, 0.40, 0.2, Math.PI / 2 - 0.03, s * 0.1, 0), '#c39a66'));
       p.push(paint(place(box(0.11, 0.02, 0.42), s * 0.13, 0.43, -0.9, 0, s * 0.1, 0), '#c39a66'));
     }
-    const mesh = new THREE.Mesh(merge(p), woodMat({ side: THREE.DoubleSide, roughness: 0.7 })); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+    const mesh = new THREE.Mesh(merge(p), paintedMat()); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
     this.base = new THREE.Vector3(3.15, -0.02, -0.8); g.rotation.order = 'YXZ'; g.position.copy(this.base);
     this.rope = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#b79b6c', roughness: 0.9 }));
     this.holder = new THREE.Group(); this.holder.add(g, this.rope); this.update(0);
@@ -157,16 +109,16 @@ export class Boat {
     g.rotation.set(Math.sin(t * 0.8) * 0.014, 0.34 + Math.sin(t * 0.31) * 0.03, Math.sin(t * 1.05 + 1) * 0.03);
     if (!this.lastRope || t - this.lastRope > 0.05 || t < this.lastRope) {
       this.lastRope = t; g.updateMatrixWorld();
-      const a = new THREE.Vector3(0, 0.6, -1.68).applyMatrix4(g.matrix), e = new THREE.Vector3(1.22, DECK_Y + 0.28, -1.28), m = a.clone().lerp(e, 0.5); m.y = Math.min(a.y, e.y) - 0.28;
+      const a = new THREE.Vector3(0, 0.6, -1.68).applyMatrix4(g.matrix), e = new THREE.Vector3(1.22, 1.06, -1.28), m = a.clone().lerp(e, 0.5); m.y = Math.min(a.y, e.y) - 0.28;
       this.rope.geometry.dispose(); this.rope.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, e), 14, 0.014, 5);
     }
   }
 }
 
 export class Cabin {
-  constructor(glow) {
+  constructor() { const glow = glowTexture(), spot = SPOTS.lago;
     const g = this.group = new THREE.Group(), r = makeRng(2), p = [];
-    const y = heightAt(CABIN.x, CABIN.z); g.position.set(CABIN.x, y + 0.2, CABIN.z); g.rotation.y = CABIN.ry;
+    const y = spot.h(CABIN.x, CABIN.z); g.position.set(CABIN.x, y + 0.2, CABIN.z); g.rotation.y = CABIN.ry;
     const W = 8.4, D = 6, H = 3.1;
     for (let i = 0; i < 11; i++) { // tronchi
       const yy = 0.15 + i * 0.29;
@@ -182,7 +134,7 @@ export class Cabin {
     p.push(paint(place(box(W + 1, 0.22, 2.4), 0, 0.05, D / 2 + 1.2), '#80603f'), paint(place(box(1.15, 2.2, 0.12), 0, 1.25, D / 2 + 0.16), '#3f2a1b'));
     for (const x of [-4.4, -1.5, 1.5, 4.4]) p.push(paint(place(cyl(0.1, 0.1, 2.8, 6), x, 1.5, D / 2 + 2.2), '#6b4a30'));
     p.push(paint(place(box(W + 1.6, 0.12, 2.9), 0, 3.0, D / 2 + 1.35, 0.2, 0, 0), '#56352a'));
-    g.add(new THREE.Mesh(merge(p), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    g.add(new THREE.Mesh(merge(p), new THREE.MeshLambertMaterial({ map: T.tavole, vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(2.0, 1.9, 1.8) })));
     const win = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.55) });
     const panes = []; for (const x of [-2.6, 2.6]) for (const a of [-0.36, 0.36]) for (const b of [-0.34, 0.34]) panes.push(place(new THREE.PlaneGeometry(0.62, 0.58), x + a, 1.75 + b, D / 2 + 0.18));
     g.add(new THREE.Mesh(merge(panes), win));

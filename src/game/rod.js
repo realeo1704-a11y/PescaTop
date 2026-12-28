@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ROD, LINE } from '../core/config.js';
 import { paint, place, merge, cyl, box } from '../world/geo.js';
-import { canvasTexture } from '../world/textures.js';
+import { canvasTexture } from '../world/props.js';
 import { makeRng } from '../core/noise.js';
 
 const F = new THREE.Vector3(0, 0, -1), T = new THREE.Vector3(), U = new THREE.Vector3();
@@ -161,6 +161,8 @@ export class LineView {
     this.pts = Array.from({ length: n }, () => new THREE.Vector3());
   }
   // guide della canna + curva libera fino all'esca, con pancia proporzionale al filo lento
+  // curva qualunque: lista di punti già pronti
+  curve(fn, col) { for (let i = 0; i < this.n; i++) fn(i / (this.n - 1), this.pts[i]); this.flush(); if (col) this.color.setRGB(...col); }
   update(spool, guides, tip, end, sag, tension) {
     const P = this.pts, g = guides.length + 1; P[0].copy(spool); guides.forEach((v, i) => P[i + 1].copy(v));
     const m = this.n - g; const dx = Math.hypot(end.x - tip.x, end.z - tip.z);
@@ -168,11 +170,14 @@ export class LineView {
       const t = (i + 1) / m, p = P[g + i]; p.copy(guides[guides.length - 1]).lerp(end, t);
       p.y -= sag * 4 * t * (1 - t); const floor = 0.012; if (p.y < floor && dx > 1.2 && end.y < 0.6) p.y = floor;
     }
+    this.flush(); const k = Math.min(1, Math.max(0, (tension - 0.55) / 0.4)); this.color.setRGB(0.95 + k * 1.2, 0.92 - k * 0.72, 0.82 - k * 0.72);
+  }
+  flush() {
+    const P = this.pts;
     for (let i = 0; i < this.n; i++) {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(this.n - 1, i + 1)], p = P[i];
       for (let k = 0; k < 2; k++) { const o = (i * 2 + k) * 3; this.pos[o] = p.x; this.pos[o + 1] = p.y; this.pos[o + 2] = p.z; this.nxt[o] = b.x - a.x; this.nxt[o + 1] = b.y - a.y; this.nxt[o + 2] = b.z - a.z; }
     }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.aDir.needsUpdate = true;
-    const k = Math.min(1, Math.max(0, (tension - 0.55) / 0.4)); this.color.setRGB(0.95 + k * 1.2, 0.92 - k * 0.72, 0.82 - k * 0.72);
   }
 }

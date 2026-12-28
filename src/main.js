@@ -6,65 +6,37 @@ import { FlatInput } from './input/flat.js';
 import { XRRig } from './input/xr.js';
 import { Director } from './demo/director.js';
 import { Sound } from './audio.js';
+import * as save from './game/save.js';
 
-const $ = (id) => document.getElementById(id);
-const Q = new URLSearchParams(location.search), capture = Q.has('capture'); // capture: il video viene girato fotogramma per fotogramma
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation?.(1);
-document.body.prepend(renderer.domElement);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.04, 2500);
-const size = () => { if (renderer.xr.isPresenting) return; renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
-addEventListener('resize', size); size();
+const $ = (id) => document.getElementById(id), QS = new URLSearchParams(location.search), capture = QS.has('capture'); // capture: il video viene girato fotogramma per fotogramma
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation?.(1); renderer.info.autoReset = false; document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 3500), size = () => { if (renderer.xr.isPresenting) return; renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.6)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 
 await new Promise((r) => setTimeout(r, 30)); // lascia comparire il titolo prima del lavoro pesante
-const game = new Game(renderer); await game.load();
-const virtual = new VirtualRig(), flat = new FlatInput(virtual, game, renderer.domElement, $('act'), $('lake'), $('bar')), xr = new XRRig(renderer, game.scene);
-let mode = 'menu', director = new Director(game, virtual, camera), sound = null, last = 0;
-Object.assign(globalThis, { game, virtual, xr, camera, renderer, director: () => director, THREE });
+const game = new Game(renderer); await game.load((k) => { $('fill').style.width = `${Math.round(k * 100)}%`; });
+const virtual = new VirtualRig(), xr = new XRRig(renderer, game.above), flat = new FlatInput(virtual, game, renderer.domElement, { act: $('act'), lake: $('lake'), bar: $('bar'), menu3d: $('kit') }, camera), director = new Director(game, virtual, camera); let mode = 'boot', sound = null, last = 0; Object.assign(globalThis, { game, virtual, xr, camera, renderer, THREE, director: () => director });
+game.leftHanded = () => (mode === 'xr' ? xr.leftHanded : virtual.out.mirror < 0); game.setLeft = (v) => { xr.setLeft(v); virtual.out.mirror = v ? -1 : 1; }; virtual.out.mirror = xr.leftHanded ? -1 : 1; game.onMusic = () => { if (sound) sound.mus.gain.value = save.load().music ? 0.42 : 0; };
 
-function audioOn() {
-  if (sound) { sound.x.resume(); return; }
-  try { const C = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); sound = new Sound(C); sound.startBeds(C.currentTime + 0.05); game.listeners.push((n, d) => sound.play(n, d)); } catch { /* si gioca senza audio */ }
-}
+function audioOn() { if (sound) { sound.x.resume(); return; } try { const C = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); sound = new Sound(C); sound.startBeds(C.currentTime + 0.05); game.onMusic(); game.listeners.push((n, d) => sound.play(n, d)); } catch { /* si gioca senza audio */ } }
 function setMode(m) {
-  if (mode === 'demo' && m !== 'demo') director.stop();
-  mode = m; game.ui = m === 'xr' ? 0 : matchMedia('(pointer:coarse)').matches ? 1 : 2; $('menu').hidden = m !== 'menu'; $('pad').hidden = m !== 'flat'; $('bar').hidden = true; $('back').hidden = m === 'menu' || m === 'xr'; flat.key = ''; flat.active = m === 'flat';
-  game.showHud = m === 'xr' || m === 'demo'; game.setHandsVisible(m !== 'menu');
-  for (const h of [game.R, game.Lh]) h.sleeve.scale.z = m === 'xr' ? 0.62 : 1; // nel visore la manica non deve superare il gomito vero
-  game.haptic = m === 'xr' ? (h, k, ms) => xr.haptic(h, k, ms) : m === 'flat' && navigator.vibrate ? (h, k, ms) => { if (ms > 40) navigator.vibrate(Math.min(200, ms * k)); } : () => {};
-  if (m === 'demo') { game.ui = 0; director.start(); }
-  if (m === 'flat') { virtual.yaw = 0; virtual.pitch = -0.1; virtual.off = 'rest'; virtual.set('idle'); }
+  if (mode === 'demo' && m !== 'demo') director.stop(); mode = m; const touch = matchMedia('(pointer:coarse)').matches; game.ui = m === 'xr' ? 0 : touch ? 2 : 3; $('menu').hidden = m !== 'menu'; $('pad').hidden = $('kit').hidden = m !== 'flat'; $('bar').hidden = true; $('back').hidden = m === 'menu' || m === 'xr'; flat.key = ''; flat.active = m === 'flat'; game.rig = m === 'xr' ? xr : virtual; game.showHud = m === 'xr' || m === 'demo'; game.noChoice = m === 'flat'; game.menuAnchor = m === 'flat'; game.forceMenu = false; game.setHandsVisible(m !== 'menu'); game.haptic = m === 'xr' ? (h, k, ms) => xr.haptic(h, k, ms) : m === 'flat' && navigator.vibrate ? (h, k, ms) => { if (ms > 40) navigator.vibrate(Math.min(200, ms * k)); } : () => {}; if (m !== 'xr') { game.winFit = null; }
+  if (m === 'demo') { game.ui = 1; director.start(); } if (m === 'flat' || m === 'menu') { virtual.off = 'rest'; virtual.right = 'rod'; virtual.set('idle'); const s = game.start; game.land(s.x, s.z, s.yaw); virtual.pitch = -0.1; }
 }
-
-let menuT = 0;
+let menuT = 0; const fov = (v) => { if (Math.abs(camera.fov - v) > 1e-3) { camera.fov = v; camera.updateProjectionMatrix(); } };
+function fitWindow() { const v = camera.fov * Math.PI / 180, h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect), tall = camera.aspect < 1, w = tall ? h * 0.27 : Math.min(0.30, h * 0.19), hh = tall ? w * 0.95 : w * 0.70; game.winFit = { az: -h / 2 + w + (tall ? 0.035 : 0.07), el: v / 2 - hh - (tall ? 0.24 : 0.06), w, h: hh }; }
 export function tick(dt) {
-  if (sound) sound.schedule(sound.x.currentTime + 0.4);
-  if (mode === 'xr') { renderer.xr.updateCamera?.(camera); game.update(dt, xr.update(dt, camera)); return; }
+  if (sound) { sound.schedule(sound.x.currentTime + 0.4); sound.under(game.win.visible ? (1 - game.win.k) * game.win.show : 0); } game.portrait = mode === 'flat' && innerWidth < innerHeight;
+  if (mode === 'xr') { renderer.xr.updateCamera?.(camera); const o = xr.update(dt, camera, game); game.ui = o.auto ? 1 : 0; game.update(dt, o); return; }
   if (mode === 'demo') { if (!director.update(dt)) setMode('menu'); return; }
-  game.portrait = mode === 'flat' && innerWidth < innerHeight;
-  if (mode === 'flat') { flat.update(dt); game.update(dt, virtual.update(dt, game)); camera.position.copy(virtual.head.pos); camera.quaternion.copy(virtual.head.quat); fov(innerWidth < innerHeight ? 74 : 62); return; }
-  menuT += dt; game.update(dt, virtual.update(dt, game)); camera.position.set(Math.sin(menuT * 0.07) * 0.7 - 5.6, 2.35 + Math.sin(menuT * 0.11) * 0.15, 6.9); camera.lookAt(innerWidth < innerHeight ? 0.6 : 2.2, 2.0, -14); fov(innerWidth < innerHeight ? 70 : 56);
+  if (mode === 'flat') { flat.update(dt); fov(innerWidth < innerHeight ? 74 : 62); fitWindow(); game.update(dt, virtual.update(dt, game)); camera.position.copy(virtual.head.pos); camera.quaternion.copy(virtual.head.quat); return; }
+  menuT += dt; game.update(dt, virtual.update(dt, game)); const s = game.start, S = game.world.id, a = { lago: [-5.6, 2.4, 6.9, 2.2, 2.0, -14], fiume: [-6, 2.2, 3.4, 9, 1.8, -14], torrente: [-3, 1.9, 1.2, 8, 2.2, -6], mare: [-9, 2.6, 4, 8, 2.6, -22] }[S]; camera.position.set(s.x + a[0] + Math.sin(menuT * 0.07) * 0.7, a[1] + Math.sin(menuT * 0.11) * 0.15, (S === 'mare' ? 0 : s.z) + a[2]); camera.lookAt(s.x + a[3], a[4], (S === 'mare' ? 0 : s.z) + a[5]); fov(innerWidth < innerHeight ? 70 : 56);
 }
-export function fov(v) { if (Math.abs(camera.fov - v) > 1e-3) { camera.fov = v; camera.updateProjectionMatrix(); } }
+const draw = () => { renderer.info.reset(); game.render(camera); };
+$('play').onclick = () => { audioOn(); setMode('flat'); }; $('demo').onclick = () => { audioOn(); setMode('demo'); }; $('back').onclick = () => setMode('menu');
+$('vr').onclick = async () => { audioOn(); try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] }); xr.rig.add(camera); camera.position.set(0, 0, 0); camera.quaternion.identity(); await renderer.xr.setSession(s); setMode('xr'); const p = game.start; let n = 0; const wait = setInterval(() => { if (++n > 3) { clearInterval(wait); game.land(p.x, p.z, p.yaw); } }, 120); s.addEventListener('end', () => { xr.rig.remove(camera); setMode('menu'); size(); }); } catch (e) { $('load').firstChild.textContent = `Il visore non ha avviato la VR: ${e.message}`; $('load').hidden = false; } };
 
-$('play').onclick = () => { audioOn(); setMode('flat'); };
-$('demo').onclick = () => { audioOn(); setMode('demo'); };
-$('back').onclick = () => setMode('menu');
-$('vr').onclick = async () => {
-  audioOn();
-  try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] }); xr.base.add(camera); camera.position.set(0, 0, 0); camera.quaternion.identity(); await renderer.xr.setSession(s); setMode('xr'); s.addEventListener('end', () => { game.scene.remove(camera); xr.base.remove(camera); setMode('menu'); size(); }); } catch (e) { $('load').textContent = `Il visore non ha avviato la VR: ${e.message}`; $('load').hidden = false; }
-};
-
-setMode('menu'); $('load').hidden = true; $('go').hidden = false;
-navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { $('vr').hidden = !ok; if (ok) $('play').classList.add('quiet'); }).catch(() => {});
-
+setMode('menu'); $('load').hidden = true; $('go').hidden = false; navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { $('vr').hidden = !ok; if (ok) $('play').classList.add('quiet'); }).catch(() => {});
 if (capture) { // usato da tools/record-video.mjs
-  document.head.insertAdjacentHTML('beforeend', '<style>#menu{display:none!important}</style>');
-  globalThis.demo = { start() { setMode('demo'); $('back').hidden = true; }, step: (dt) => { game.time0 = game.time; return director.update(dt); }, render: () => { renderer.render(game.scene, camera); }, Sound };
-} else {
-  renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; tick(dt); renderer.render(game.scene, camera); });
-}
-globalThis.ready = true;
+  document.head.insertAdjacentHTML('beforeend', '<style>#menu{display:none!important}</style>'); globalThis.demo = { start() { setMode('demo'); $('back').hidden = true; }, step: (dt) => director.update(dt), render: draw, Sound };
+} else renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; tick(dt); draw(); });
+Object.assign(globalThis, { tick, draw, setMode, ready: true });

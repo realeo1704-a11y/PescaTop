@@ -1,7 +1,8 @@
 // Modello di pesce costruito dal profilo della specie. Muso verso -Z, lunghezza 1, dorso +Y.
 import * as THREE from 'three';
 import { SPECIES } from './species.js';
-import { canvasTexture } from '../world/textures.js';
+import { canvasTexture } from '../world/props.js';
+import { patch } from '../world/atmosphere.js';
 import { makeRng, clamp } from '../core/noise.js';
 import { paint, merge, place } from '../world/geo.js';
 
@@ -26,9 +27,15 @@ function skin(id) { // x: muso→coda, y: dorso→ventre
       for (let i = 0; i < 150; i++) { const x = 60 + r() * 900, y = r() * 270, s = 4 + r() * 6.5; blob(x, y, s * 1.5, s * 1.5, '#e9cf94', 0.4); blob(x, y, s, s, i % 5 === 0 && y > 130 ? '#b32c18' : '#201508', 0.88); }
     }
     if (S.pattern === 'pike') { for (let i = 0; i < 210; i++) { const x = 150 + r() * 820, y = 60 + r() * 265; blob(x, y, 9 + r() * 14, 4 + r() * 4, '#d6d58a', 0.5, (r() - 0.5) * 0.5); } for (let i = 0; i < 16; i++) blob(180 + i * 52, 120 + r() * 60, 10, 80, '#1f2a10', 0.16, 0.25); }
+    if (S.pattern === 'rainbow') { const lg = c.createLinearGradient(0, 165, 0, 300); lg.addColorStop(0, 'rgba(226,96,110,0)'); lg.addColorStop(0.5, 'rgba(224,88,104,.85)'); lg.addColorStop(1, 'rgba(226,96,110,0)'); c.fillStyle = lg; c.fillRect(110, 165, W, 135); for (let i = 0; i < 330; i++) blob(60 + r() * 960, r() * 250, 2.5 + r() * 4, 2.5 + r() * 4, '#171a12', 0.8); }
+    if (S.pattern === 'char') { for (let i = 0; i < 260; i++) blob(60 + r() * 950, 20 + r() * 265, 3 + r() * 6, 3 + r() * 5, r() < 0.2 ? '#e2553a' : '#e9dfa8', 0.62); for (let i = 0; i < 40; i++) blob(r() * W, r() * 60, 20 + r() * 26, 5, '#d6cf8e', 0.35, r()); }
+    if (S.pattern === 'mackerel') { c.strokeStyle = '#0d2b2e'; for (let i = 0; i < 27; i++) { c.lineWidth = 9 + r() * 6; c.globalAlpha = 0.86; c.beginPath(); const x = 150 + i * 32; c.moveTo(x, 0); for (let k = 0; k < 9; k++) c.lineTo(x + Math.sin(k * 1.1 + i * 2) * 13 - k * 3, k * 22); c.stroke(); } c.globalAlpha = 1; }
+    if (S.pattern === 'sarago') { for (let i = 0; i < 8; i++) for (let k = 0; k < 12; k++) blob(250 + i * 78, k * 27, i % 2 ? 6 : 10, 20, '#2a2c2a', 0.30 * (1 - k / 13)); blob(960, 215, 30, 90, '#14140f', 0.9); }
+    if (S.pattern === 'orata') { blob(232, 150, 26, 60, '#22262a', 0.72); blob(60, 92, 26, 60, '#f0c23a', 0.95, 0.3); for (let k = 0; k < 16; k++) { c.globalAlpha = 0.16; c.strokeStyle = '#4b5458'; c.lineWidth = 4; c.beginPath(); c.moveTo(250, 60 + k * 17); c.lineTo(1010, 120 + k * 11); c.stroke(); } c.globalAlpha = 1; }
+    if (S.pattern === 'grouper') { for (let i = 0; i < 260; i++) blob(r() * W, r() * 420, 8 + r() * 30, 8 + r() * 20, r() < 0.5 ? '#2a1d10' : '#d9c48f', 0.15, r() * 3); for (let i = 0; i < 150; i++) blob(r() * W, r() * 400, 4 + r() * 6, 4 + r() * 5, '#efe2ba', 0.34); }
     if (S.pattern === 'mottle') for (let i = 0; i < 420; i++) blob(r() * W, r() * 390, 6 + r() * 26, 5 + r() * 13, r() < 0.55 ? '#1b1a15' : '#8d8468', 0.17, r() * 3);
     if (S.pattern !== 'mottle') { // squame
-      const s = S.pattern === 'scales' ? 34 : 15, k = S.pattern === 'scales' ? 0.55 : 0.2;
+      const big = S.pattern === 'scales', mid = S.pattern === 'silver' || S.pattern === 'orata' || S.pattern === 'sarago', s = big ? 34 : mid ? 24 : 15, k = big ? 0.55 : mid ? 0.34 : 0.2;
       for (let row = 0; row * s * 0.5 < H * 0.92; row++) for (let i = 0; i * s < W; i++) {
         const x = 235 + i * s + (row % 2) * s / 2, y = row * s * 0.5; if (x > W) continue;
         c.globalAlpha = k * (1 - y / H * 0.55); c.strokeStyle = S.gold ? '#a34d06' : '#1d160a'; c.lineWidth = s / 14; c.beginPath(); c.arc(x - s * 0.2, y, s * 0.52, -1.1, 1.1); c.stroke();
@@ -85,6 +92,9 @@ function assets(id) {
   if (S.dorsal === 'long') dorsal(0.34, 0.70, [0.04, 0.115, 0.085, 0.07, 0.066, 0.06, 0.03], 18, S.gold ? C.fin : '#6d5122');
   if (S.dorsal === 'rear') dorsal(0.655, 0.80, [0.03, 0.09, 0.085, 0.04], 10, C.fin);
   if (S.dorsal === 'tiny') dorsal(0.25, 0.30, [0.01, 0.05, 0.02], 4, C.fin);
+  if (S.dorsal === 'sail') { dorsal(0.27, 0.55, [0.05, 0.15, 0.175, 0.17, 0.15, 0.08], 16, C.fin, 0.12); dorsal(0.745, 0.785, [0.02, 0.035, 0.02], 3, C.fin); }
+  if (S.dorsal === 'sea') dorsal(0.27, 0.76, [0.04, 0.095, 0.10, 0.09, 0.08, 0.075, 0.07, 0.03], 22, C.fin, 0.24);
+  if (S.dorsal === 'finlets') { dorsal(0.31, 0.44, [0.03, 0.08, 0.05, 0.02], 9, C.fin, 0.25); dorsal(0.58, 0.66, [0.03, 0.05, 0.02], 5, C.fin); for (let q = 0; q < 5; q++) dorsal(0.70 + q * 0.035, 0.715 + q * 0.035, [0.012, 0.02, 0.008], 2, C.fin); }
   const anal = id === 'siluro' ? [0.46, 0.885, [0.02, 0.05, 0.05, 0.045, 0.04, 0.02], 22] : id === 'luccio' ? [0.67, 0.80, [0.03, 0.08, 0.07, 0.03], 8] : [0.655, 0.76, [0.04, 0.085, 0.06, 0.025], 7];
   { const b = [], t = []; anal[2].forEach((h, i) => { const u = anal[0] + (anal[1] - anal[0]) * i / (anal[2].length - 1); b.push(P(u, bot(u) * 0.95)); t.push(P(u + h * 0.5, bot(u) - h)); }); F.push(fin(b, t, anal[3], C.fin, 0.08, C.belly)); }
   for (const s of [-1, 1]) {
@@ -95,7 +105,7 @@ function assets(id) {
   const eu = id === 'luccio' ? 0.155 : id === 'siluro' ? 0.09 : 0.105, er = id === 'siluro' ? 0.0085 : 0.0165, ey = top(eu) * (id === 'siluro' ? 0.42 : 0.40), E = [];
   const ex = wid(eu) * Math.pow(Math.max(0.05, 1 - Math.pow((ey - (top(eu) + bot(eu)) / 2) / ((top(eu) - bot(eu)) / 2), 2)), 0.43) * 0.96;
   for (const s of [-1, 1]) {
-    E.push(paint(place(new THREE.SphereGeometry(er, 14, 10), s * (ex - er * 0.45), ey, z(eu)), S.gold ? '#fff3cf' : '#d9a83a', (c, x) => { if (Math.abs(x) > ex + er * 0.36) c.set('#050505'); }));
+    E.push(paint(place(new THREE.SphereGeometry(er, 30, 24), s * (ex - er * 0.45), ey, z(eu)), S.gold ? '#fff3cf' : '#d9a83a', (c, x) => { if (Math.abs(x) > ex + er * 0.36) c.set('#050505'); }));
   }
   if (S.barbels) for (const s of [-1, 1]) for (let i = 0; i < S.barbels; i++) {
     const long = S.barbels === 3 && i === 0 ? 0.24 : 0.045, w = wid(0.03) * (0.9 - i * 0.25), y0 = bot(0.03) * (i === 0 ? 0.2 : 0.8);
@@ -107,16 +117,16 @@ function assets(id) {
 }
 
 export class FishModel {
-  constructor(id) {
+  constructor(id, under = false) {
     const A = assets(id), S = SPECIES[id]; this.id = id; this.group = new THREE.Group(); this.mouth = new THREE.Vector3(0, A.mouthY, -0.45);
     this.u = { uPh: { value: 0 }, uAmp: { value: 0.02 }, uBend: { value: 0 } };
-    const wig = (m) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u);
+    const wig = (m, k) => patch(m, `fish${k}`, (s) => { Object.assign(s.uniforms, this.u);
       s.vertexShader = 'uniform float uPh, uAmp, uBend;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        { float k = position.z + .45; float a = uAmp*(.12 + k*k*1.25); transformed.x += a*sin(uPh - k*4.6) + uBend*(k*k - .22); }`); }; return m; };
+        { float k = position.z + .45; float a = uAmp*(.12 + k*k*1.25); transformed.x += a*sin(uPh - k*4.6) + uBend*(k*k - .22); }`); });
     const mats = [
-      wig(new THREE.MeshStandardMaterial({ map: A.map, roughness: S.gold ? 0.22 : 0.34, metalness: S.gold ? 0.55 : 0.12, envMapIntensity: 1.6 })),
-      wig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide, emissive: S.col.fin, emissiveIntensity: 0.10 })),
-      wig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, envMapIntensity: 1.6 })),
+      wig(new THREE.MeshStandardMaterial({ map: A.map, bumpMap: A.map, bumpScale: 1.1, roughness: S.gold ? 0.22 : 0.34, metalness: S.gold ? 0.55 : 0.12, envMapIntensity: under ? 0.5 : 1.6 }), 0),
+      wig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide, emissive: S.col.fin, emissiveIntensity: 0.10 }), 1),
+      wig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, envMapIntensity: 1.6 }), 2),
     ];
     this.meshes = [A.body, A.fins, A.eyes].map((g, i) => { const m = new THREE.Mesh(g, mats[i]); m.castShadow = true; m.frustumCulled = false; this.group.add(m); return m; });
   }
@@ -125,14 +135,3 @@ export class FishModel {
 }
 const models = {};
 export const fishModel = (id) => (models[id] ||= new FishModel(id));
-
-// Sagoma scura del pesce sott'acqua.
-export function shadowMesh() {
-  const sh = new THREE.Shape(); sh.moveTo(0, 0.45); sh.bezierCurveTo(0.12, 0.4, 0.135, 0.16, 0.1, -0.02); sh.bezierCurveTo(0.07, -0.2, 0.035, -0.32, 0.02, -0.38); sh.lineTo(0.1, -0.55); sh.lineTo(0, -0.49); sh.lineTo(-0.1, -0.55); sh.lineTo(-0.02, -0.38); sh.bezierCurveTo(-0.035, -0.32, -0.07, -0.2, -0.1, -0.02); sh.bezierCurveTo(-0.135, 0.16, -0.12, 0.4, 0, 0.45);
-  const g = new THREE.ShapeGeometry(sh, 10).rotateX(-Math.PI / 2);
-  const u = { uPh: { value: 0 }, uA: { value: 0 } };
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u,
-    vertexShader: 'uniform float uPh; varying vec2 vP; void main(){ vec3 p=position; float k=p.z+.45; p.x+=.055*k*k*sin(uPh-k*4.)*1.6; vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
-    fragmentShader: 'uniform float uA; varying vec2 vP; void main(){ float e=smoothstep(.15,.02,abs(vP.x))*smoothstep(.58,.36,abs(vP.y)); gl_FragColor=vec4(.004,.020,.026,uA*(.35+.65*e)); }' }));
-  m.renderOrder = 2; m.frustumCulled = false; m.u = u; return m;
-}

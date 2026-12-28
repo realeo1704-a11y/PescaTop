@@ -1,38 +1,25 @@
-// Telefono e computer: un solo pulsante che cambia significato, più trascinamento per guardarsi attorno.
+// Telefono e computer: un pulsante che cambia funzione, trascinamento per guardarsi attorno, doppio tocco sul terreno per spostarsi.
+import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
+import { BAITS } from '../game/tackle.js';
 
 export class FlatInput {
-  constructor(rig, game, el, btn, btnB, bar) {
-    Object.assign(this, { rig, game, btn, btnB, bar }); this.hold = false; this.t = 0; this.label = '';
-    let id = null, px = 0, py = 0;
-    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { this.press(true); } id = e.pointerId; px = e.clientX; py = e.clientY; });
-    addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const k = 0.0036; rig.yaw = clamp(rig.yaw + (e.clientX - px) * k, -2.8, 2.8); rig.pitch = clamp(rig.pitch + (e.clientY - py) * k, -1.1, 0.8); px = e.clientX; py = e.clientY; });
-    addEventListener('pointerup', (e) => { if (e.pointerId === id) { id = null; if (e.pointerType === 'mouse') this.press(false); } });
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.press(true); try { btn.setPointerCapture(e.pointerId); } catch { /* puntatore già rilasciato */ } });
-    for (const n of ['pointerup', 'pointercancel']) btn.addEventListener(n, () => this.press(false)); btn.addEventListener('contextmenu', (e) => e.preventDefault());
-    btnB.addEventListener('click', () => this.finish('lake'));
-    addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); this.press(true); } if (e.code === 'KeyL') this.finish('lake'); if (e.code === 'KeyS') this.finish('bucket'); }); addEventListener('keyup', (e) => { if (e.code === 'Space') this.press(false); });
-    addEventListener('blur', () => this.press(false));
+  constructor(rig, game, el, ui, camera) {
+    Object.assign(this, { rig, game, ui, camera, el }); this.hold = false; let id = null, px = 0, py = 0, moved = 0, down = 0, last = 0; const act = ui.act;
+    el.addEventListener('pointerdown', (e) => { if (!this.active) return; id = e.pointerId; px = e.clientX; py = e.clientY; moved = 0; down = performance.now(); if (game.menu.open) { rig.out.pointer = { ...this.ray(e), press: true }; return; } if (e.pointerType === 'mouse') this.press(true); });
+    addEventListener('pointermove', (e) => { if (game.menu?.open && this.active) { rig.out.pointer = { ...this.ray(e), press: rig.out.pointer?.press || false }; return; } if (e.pointerId !== id) return; const k = 0.0040; moved += Math.abs(e.clientX - px) + Math.abs(e.clientY - py); rig.yaw += (e.clientX - px) * k; rig.pitch = clamp(rig.pitch + (e.clientY - py) * k, -1.2, 1.0); px = e.clientX; py = e.clientY; });
+    addEventListener('pointerup', (e) => { if (rig.out.pointer) rig.out.pointer.press = false; if (e.pointerId !== id) return; id = null; if (e.pointerType === 'mouse') this.press(false); const n = performance.now(); if (this.active && moved < 14 && n - down < 260) { if (n - last < 380) { this.walk(e); last = 0; } else last = n; } });
+    act.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.press(true); try { act.setPointerCapture(e.pointerId); } catch { /* puntatore già rilasciato */ } }); for (const n of ['pointerup', 'pointercancel']) act.addEventListener(n, () => this.press(false)); act.addEventListener('contextmenu', (e) => e.preventDefault()); ui.lake.addEventListener('click', () => this.finish('release')); ui.menu3d.addEventListener('click', () => { game.forceMenu = !game.menu.open; game.menuBlock = 0; rig.out.pointer = null; });
+    addEventListener('keydown', (e) => { if (e.repeat || !this.active) return; if (e.code === 'Space') { e.preventDefault(); this.press(true); } if (e.code === 'KeyL') this.finish('release'); if (e.code === 'KeyT') this.finish('keep'); if (e.code === 'KeyM') ui.menu3d.click(); }); addEventListener('keyup', (e) => { if (e.code === 'Space') this.press(false); }); addEventListener('blur', () => this.press(false));
   }
-  press(on) {
-    if (on === this.hold) return; this.hold = on; const g = this.game, r = this.rig; if (!this.active) return;
-    if (on && g.state === 'idle' && g.stateT > 0.4) { r.charge(); this.charging = 0.001; }
-    else if (on && g.state === 'waiting' && (g.fish?.mode === 'bite' || g.fish?.mode === 'nibble')) r.strike();
-    else if (on && g.state === 'held') this.finish('bucket');
-    if (!on && this.charging) { r.cast(clamp((this.charging - 0.15) / 1.2)); this.charging = 0; }
-  }
-  finish(where) { if (this.game.state === 'held' && !this.end) { this.end = where; this.endT = 0; } }
+  ray(e) { const r = this.el.getBoundingClientRect(), v = new THREE.Vector3((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1, 0.5).unproject(this.camera); return { o: this.camera.position.clone(), d: v.sub(this.camera.position).normalize() }; }
+  walk(e) { const g = this.game; if (g.state !== 'idle' || g.menu.open) return; const { o, d } = this.ray(e), p = o.clone(); for (let i = 0; i < 400; i++) { p.addScaledVector(d, 0.1); if (p.y < Math.max(0, g.env.ground(p.x, p.z))) break; } const w = g.walker.marks.find((m) => Math.hypot(m.p.x - p.x, m.p.z - p.z) < 3); if (w) g.moveTo(w.p.x, w.p.z, w.p.yaw, w.p.name); else g.tryWalk(p.x, p.z); }
+  press(on) { if (on === this.hold) return; this.hold = on; const g = this.game, r = this.rig; if (!this.active || g.menu.open && on) return; if (on && g.state === 'idle' && g.stateT > 0.4) { r.charge(); this.charging = 0.001; } else if (on && g.state === 'fishing' && g.fish?.mode === 'bite') r.strike(); else if (on && (g.state === 'landed' && g.stateT > 0.8 || g.state === 'held')) this.finish('keep'); if (!on && this.charging) { r.cast(clamp((this.charging - 0.15) / 1.2)); this.charging = 0; } }
+  finish(w) { if (this.game.logic.choose(w)) this.game.sound('tap', {}); }
   update(dt) {
-    const g = this.game, r = this.rig, st = g.state; if (this.charging) this.charging += dt; r.body += (clamp(r.yaw, -0.9, 0.9) - r.body) * (1 - Math.exp(-dt / 0.25)); r.reelRate = 0;
-    if (st !== 'held') this.end = null;
-    if (st === 'idle' && !this.charging && r.mode !== 'swing') { r.set('idle'); r.off = 'rest'; }
-    if (st === 'waiting') { const reel = this.hold && !(g.fish?.mode === 'bite' || g.fish?.mode === 'nibble') && r.mode !== 'strike'; r.off = 'crank'; r.reelRate = reel ? 1.2 : 0; }
-    if (st === 'fighting') { r.off = 'crank'; r.reelRate = this.hold ? 1.75 : 0; r.pump = 0.3; r.lean = clamp(-(g.fish.pos.x - g.head.x) * 0.06, -0.7, 0.7); }
-    if (st === 'landed') { r.set('land'); r.off = g.stateT > 1.3 ? 'reach' : 'rest'; }
-    if (st === 'held') { r.set('show'); r.off = 'hold'; if (this.end) { this.endT += dt; r.off = this.endT > 0.75 ? 'open' : this.end; } }
-    // pulsante e barra
-    const F = g.fish, L = { idle: 'Lancia', charging: 'Lascia!', flying: '…', waiting: F?.mode === 'bite' ? 'Ferra!' : 'Recupera', fighting: 'Recupera', landed: '…', held: 'Nel secchio', dropped: '…' }[st];
-    if (L !== this.label) { this.label = L; this.btn.textContent = L; } this.btn.classList.toggle('hot', L === 'Ferra!'); this.btnB.hidden = st !== 'held';
-    const s = g.status(), key = JSON.stringify(s); if (key !== this.key) { this.key = key; const [a, b, m, d] = this.bar.children; this.bar.hidden = !s; a.textContent = s?.title || ''; b.textContent = s?.text || ''; m.hidden = !s?.fight; d.textContent = s?.fight ? `${s.fight.dist} m` : ''; if (s?.fight) m.firstElementChild.style.width = `${s.fight.t}%`; this.bar.classList.toggle('hot', s?.tone === 'alert'); }
+    const g = this.game, r = this.rig, st = g.state, F = g.fish, L = g.logic, bite = st === 'fishing' && F?.mode === 'bite'; if (this.charging) this.charging += dt; r.body += (clamp(r.yaw, -0.9, 0.9) - r.body) * (1 - Math.exp(-dt / 0.25)); if (st === 'idle' && Math.abs(r.yaw) > 0.9) { const d = r.yaw - Math.sign(r.yaw) * 0.9; r.base.yaw += d; r.yaw -= d; } r.reelRate = 0;
+    if (st === 'idle' && !this.charging && r.mode !== 'swing') { r.set('idle'); r.off = 'rest'; } if (st === 'fishing') { r.off = 'crank'; const v = BAITS[L.bait].vel, sp = v ? (v[0] + v[1]) / 2 / 0.85 : 1.2; r.reelRate = this.hold && !bite && r.mode !== 'strike' ? sp : 0; } if (st === 'fighting') { r.off = 'crank'; r.reelRate = this.hold ? 1.75 : 0; r.pump = 0.3; } if (st === 'landed') { r.set('land'); r.off = 'rest'; }
+    const U = this.ui, T = L.tech, t = { idle: 'Lancia', charging: 'Lascia!', flying: '…', fishing: bite ? 'Ferra!' : 'Recupera', fighting: 'Recupera', landed: 'Tieni', held: 'Tieni', dropped: '…' }[st]; if (t !== this.label) { this.label = t; U.act.textContent = t; } U.act.classList.toggle('hot', t === 'Ferra!'); U.lake.hidden = !(st === 'landed' || st === 'held'); U.act.hidden = g.menu.open; U.menu3d.hidden = !(st === 'idle' || st === 'fishing') || bite; const mt = g.menu.open ? 'Chiudi' : 'Attrezzatura'; if (mt !== this.mt) U.menu3d.textContent = this.mt = mt;
+    const s = g.menu.open ? null : g.status(), key = JSON.stringify(s); if (key !== this.key) { this.key = key; const [a, b, m, d] = U.bar.children; U.bar.hidden = !s; a.textContent = s?.title || ''; b.textContent = s?.text || ''; m.hidden = !s?.fight; d.textContent = s?.fight ? `${s.fight.dist} m` : ''; if (s?.fight) m.firstElementChild.style.width = `${s.fight.t}%`; U.bar.classList.toggle('hot', s?.tone === 'alert'); }
   }
 }

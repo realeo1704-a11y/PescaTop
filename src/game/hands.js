@@ -1,58 +1,35 @@
-// Mani guantate: modello WebXR "generic-hand" con pose calcolate (dita che impugnano, pinzano, si aprono).
+// Mani traslucide in stile Quest: corpo scuro semitrasparente, bordo chiaro, niente braccia.
+// Con i controller assumono pose calcolate; a mani nude seguono le articolazioni vere.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
-import { paint, place, merge } from '../world/geo.js';
 
 const FINGERS = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'];
-// flessione [base, media, distale] per dito; thumb: [metacarpo, prossimale, distale] + apertura
+// flessione [base, media, punta] per dito; t: pollice [metacarpo, media, punta]; tz: apertura del pollice
 export const POSES = {
-  open: { f: [[0.22, 0.28, 0.2], [0.26, 0.32, 0.22], [0.32, 0.36, 0.25], [0.36, 0.4, 0.28]], t: [0.05, 0.12, 0.12], tz: 0 },
-  rod: { f: [[1.0, 1.25, 0.75], [1.22, 1.35, 0.85], [1.28, 1.38, 0.88], [1.3, 1.36, 0.85]], t: [0.24, 0.45, 0.3], tz: 0.25 },
-  knob: { f: [[0.95, 0.85, 0.5], [1.12, 1.05, 0.7], [1.25, 1.2, 0.8], [1.3, 1.2, 0.85]], t: [0.32, 0.3, 0.25], tz: 0.3 },
-  fish: { f: [[0.5, 0.62, 0.4], [0.55, 0.66, 0.42], [0.6, 0.68, 0.44], [0.62, 0.66, 0.44]], t: [0.1, 0.22, 0.22], tz: 0 },
+  open: { f: [[0.18, 0.22, 0.16], [0.2, 0.26, 0.18], [0.24, 0.3, 0.2], [0.28, 0.32, 0.22]], t: [0.05, 0.12, 0.12], tz: 0 }, relax: { f: [[0.42, 0.5, 0.32], [0.5, 0.58, 0.36], [0.56, 0.62, 0.4], [0.6, 0.62, 0.4]], t: [0.14, 0.22, 0.2], tz: 0.1 }, flat: { f: [[0.06, 0.08, 0.06], [0.06, 0.08, 0.06], [0.08, 0.1, 0.06], [0.1, 0.12, 0.08]], t: [-0.08, 0.04, 0.04], tz: -0.12 },
+  rod: { f: [[1.0, 1.25, 0.75], [1.22, 1.35, 0.85], [1.28, 1.38, 0.88], [1.3, 1.36, 0.85]], t: [0.24, 0.45, 0.3], tz: 0.25 }, knob: { f: [[0.95, 0.85, 0.5], [1.12, 1.05, 0.7], [1.25, 1.2, 0.8], [1.3, 1.2, 0.85]], t: [0.32, 0.3, 0.25], tz: 0.3 }, fish: { f: [[0.5, 0.62, 0.4], [0.55, 0.66, 0.42], [0.6, 0.68, 0.44], [0.62, 0.66, 0.44]], t: [0.1, 0.22, 0.22], tz: 0 }, point: { f: [[0.05, 0.08, 0.06], [1.15, 1.35, 0.8], [1.25, 1.4, 0.85], [1.25, 1.35, 0.85]], t: [0.3, 0.55, 0.4], tz: 0.3 }, fist: { f: [[1.25, 1.4, 0.85], [1.3, 1.45, 0.9], [1.32, 1.45, 0.9], [1.32, 1.4, 0.88]], t: [0.35, 0.6, 0.4], tz: 0.35 },
 };
-
-export class Hand {
-  constructor(side) { this.side = side; this.group = new THREE.Group(); this.cur = structuredClone(POSES.open); this.ready = false; }
-  async load(base64) { // file .glb in base64: alcuni hosting non servono i .glb a tutti i visitatori
-    const g = await new GLTFLoader().parseAsync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer, '');
-    const inner = new THREE.Group(); inner.add(g.scene); this.group.add(inner); g.scene.updateMatrixWorld(true);
-    let skin; g.scene.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
-    skin.material = new THREE.MeshStandardMaterial({ color: '#a8683a', roughness: 0.78 }); skin.frustumCulled = false; skin.castShadow = true;
-    const B = {}; g.scene.traverse((o) => { if (o.name) B[o.name] = o; });
-    this.arm = B.wrist.parent; const W = (n) => new THREE.Matrix4().copy(this.arm.matrixWorld).invert().multiply(B[n].matrixWorld);
-    const wrist = W('wrist'); this.wrist = wrist;
-    // porta il polso nell'origine: -Z dita, +Y dorso, +X destra
-    const toWrist = new THREE.Matrix4().multiplyMatrices(B.wrist.matrixWorld.clone().invert(), new THREE.Matrix4());
-    inner.matrixAutoUpdate = false; inner.matrix.copy(toWrist);
-    this.chains = [];
-    const chain = (names) => { const c = []; let par = wrist; for (const n of names) { const w = W(n); c.push({ bone: B[n], local: par.clone().invert().multiply(w) }); par = w; } return c; };
-    for (const f of FINGERS) this.chains.push(chain(['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map((k) => `${f}-${k}`)));
-    this.thumb = chain(['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip']);
-    // polsino e manica
-    const knit = merge([
-      paint(place(new THREE.CylinderGeometry(0.0335, 0.036, 0.034, 20, 1, true), 0, -0.004, 0.018, Math.PI / 2, 0, 0, 1, 1, 0.8), '#6d3f22'),
-      paint(place(new THREE.TorusGeometry(0.0355, 0.0055, 8, 22), 0, -0.004, 0.034, 0, 0, 0, 1, 0.82, 1), '#6d3f22'),
-    ]);
-    const cuff = new THREE.Mesh(knit, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })); cuff.castShadow = true; this.group.add(cuff);
-    const pts = []; for (let i = 0; i <= 34; i++) { const t = i / 34; pts.push(new THREE.Vector2(0.038 + t * 0.024 + Math.sin(t * 29) * 0.0018 + (i === 0 ? -0.004 : 0), t * 0.40)); }
-    const sl = paint(new THREE.LatheGeometry(pts, 56).rotateX(Math.PI / 2), '#8e2f27', (c, x, y, z) => { // scozzese
-      const a = Math.atan2(y, x), u = Math.abs(((a / 6.283 * 7) % 1 + 1) % 1 - 0.5), v = Math.abs(((z * 22) % 1 + 1) % 1 - 0.5); if (u > 0.33) c.multiplyScalar(0.36); if (v > 0.33) c.multiplyScalar(0.42); });
-    const sleeve = new THREE.Mesh(sl, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); sleeve.position.set(0, -0.004, 0.036); sleeve.scale.y = 0.88; sleeve.castShadow = true; this.group.add(sleeve); this.sleeve = sleeve;
-    this.ready = true; this.apply();
-  }
-  setPose(name, dt, tau = 0.07) {
-    const P = POSES[name], k = 1 - Math.exp(-dt / tau), C = this.cur, mix = (a, b) => a + (b - a) * k;
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) C.f[i][j] = mix(C.f[i][j], P.f[i][j]);
-    for (let j = 0; j < 3; j++) C.t[j] = mix(C.t[j], P.t[j]); C.tz = mix(C.tz, P.tz);
-    if (this.ready) this.apply();
-  }
-  apply() {
-    const m = new THREE.Matrix4(), r = new THREE.Matrix4(), s = this.side === 'right' ? 1 : -1;
-    const run = (chain, curls, pre) => { let par = this.wrist; chain.forEach((c, i) => {
-      m.multiplyMatrices(par, c.local); if (i === 0 && pre) m.multiply(pre); if (curls[i]) m.multiply(r.makeRotationX(-curls[i]));
-      m.decompose(c.bone.position, c.bone.quaternion, c.bone.scale); par = m.clone(); }); };
-    this.chains.forEach((c, i) => run(c, [0, ...this.cur.f[i]]));
-    run(this.thumb, this.cur.t, new THREE.Matrix4().makeRotationY(-s * this.cur.tz));
-  }
+const GHOST = { uDim: { value: 1 } }, FADE = `float fd=1.-smoothstep(-.030,.016,vWz);`;
+function ghostMaterials(uW) { // uW: dal mondo al polso, per sfumare dove finirebbe il braccio
+  const depth = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false }); depth.onBeforeCompile = (s) => { s.uniforms.uW = uW; s.vertexShader = 'uniform mat4 uW; varying float vWz;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWz=(uW*modelMatrix*vec4(transformed,1.)).z;'); s.fragmentShader = 'varying float vWz;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `${FADE} if(fd<.35) discard;\n#include <opaque_fragment>`); }; depth.customProgramCacheKey = () => 'ghost-d'; // prima solo profondità: così le dita non si sovrappongono fra loro
+  const col = new THREE.MeshBasicMaterial({ transparent: true, fog: false, depthFunc: THREE.LessEqualDepth, depthWrite: false }); const VP = 'varying vec3 vNv, vVv; varying float vWz;\n';
+  col.onBeforeCompile = (s) => { s.uniforms.uDim = GHOST.uDim; s.uniforms.uW = uW; s.vertexShader = 'uniform mat4 uW;\n' + VP + s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n #ifdef USE_SKINNING\n mat4 sk=skinWeight.x*boneMatX+skinWeight.y*boneMatY+skinWeight.z*boneMatZ+skinWeight.w*boneMatW; vec3 nn=(bindMatrixInverse*sk*bindMatrix*vec4(normal,0.)).xyz;\n #else\n vec3 nn=normal;\n #endif\n vNv=normalMatrix*nn; vVv=-(modelViewMatrix*vec4(transformed,1.)).xyz; vWz=(uW*modelMatrix*vec4(transformed,1.)).z;`);
+    s.fragmentShader = VP + 'uniform float uDim;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `${FADE} float e=1.-abs(dot(normalize(vNv),normalize(vVv))); float rim=smoothstep(.60,1.,e); vec3 body=mix(vec3(.016,.019,.026),vec3(.060,.070,.090),smoothstep(.0,.7,e)); gl_FragColor=vec4(mix(body,vec3(.86,.90,.96)*uDim,rim*.80), mix(.56,.88,rim)*fd);`); }; col.customProgramCacheKey = () => 'ghost'; return [depth, col];
 }
+export class Hand {
+  constructor(side) { this.side = side; this.group = new THREE.Group(); this.cur = structuredClone(POSES.open); this.ready = false; this.tracked = false; }
+  async load(base64) { // file .glb in base64: alcuni hosting non servono i .glb a tutti i visitatori
+    const g = await new GLTFLoader().parseAsync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer, ''); const inner = this.inner = new THREE.Group(); inner.add(g.scene); this.group.add(inner); g.scene.updateMatrixWorld(true); let skin; g.scene.traverse((o) => { if (o.isSkinnedMesh) skin = o; }); this.uW = { value: new THREE.Matrix4() }; const mats = ghostMaterials(this.uW); skin.material = mats[0]; skin.frustumCulled = false; skin.renderOrder = 30; const sk2 = skin.clone(); sk2.material = mats[1]; sk2.renderOrder = 31; sk2.frustumCulled = false; skin.parent.add(sk2); sk2.bind(skin.skeleton, skin.bindMatrix);
+    const B = this.bones = {}; g.scene.traverse((o) => { if (o.name && o.isBone || FINGERS.some((f) => o.name.startsWith(f)) || o.name === 'wrist' || o.name.startsWith('thumb')) B[o.name] = o; }); this.arm = B.wrist.parent; const W = (n) => new THREE.Matrix4().copy(this.arm.matrixWorld).invert().multiply(B[n].matrixWorld), wrist = this.wrist = W('wrist'); this.toWrist = B.wrist.matrixWorld.clone().invert(); this.armInv = this.arm.matrixWorld.clone().invert(); inner.matrixAutoUpdate = false; inner.matrix.copy(this.toWrist); this.wristLocal = B.wrist.matrix.clone();
+    const chain = (names) => { const c = []; let par = wrist; for (const n of names) { const w = W(n); c.push({ bone: B[n], local: par.clone().invert().multiply(w) }); par = w; } return c; }; this.chains = FINGERS.map((f) => chain(['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map((k) => `${f}-${k}`))); this.thumb = chain(['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip']); this.ready = true; this.apply();
+  }
+  // da chiamare quando la mano è al suo posto
+  settle() { if (!this.ready) return; this.group.updateMatrixWorld(true); this.uW.value.copy(this.tracked ? this.bones.wrist.matrixWorld : this.group.matrixWorld).invert(); }
+  setPose(name, dt, tau = 0.07) { const P = POSES[name] || POSES.open, k = 1 - Math.exp(-dt / tau), C = this.cur, mix = (a, b) => a + (b - a) * k; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) C.f[i][j] = mix(C.f[i][j], P.f[i][j]); for (let j = 0; j < 3; j++) C.t[j] = mix(C.t[j], P.t[j]); C.tz = mix(C.tz, P.tz); if (this.ready) { if (this.tracked) { this.tracked = false; this.inner.matrix.copy(this.toWrist); this.wristLocal.decompose(this.bones.wrist.position, this.bones.wrist.quaternion, this.bones.wrist.scale); } this.apply(); } }
+  apply() {
+    const m = new THREE.Matrix4(), r = new THREE.Matrix4(), s = this.side === 'right' ? 1 : -1, run = (chain, curls, pre) => { let par = this.wrist; chain.forEach((c, i) => { m.multiplyMatrices(par, c.local); if (i === 0 && pre) m.multiply(pre); if (curls[i]) m.multiply(r.makeRotationX(-curls[i])); m.decompose(c.bone.position, c.bone.quaternion, c.bone.scale); par = m.clone(); }); }; this.chains.forEach((c, i) => run(c, [0, ...this.cur.f[i]])); run(this.thumb, this.cur.t, new THREE.Matrix4().makeRotationY(-s * this.cur.tz));
+  }
+  // Articolazioni dal visore, in coordinate mondo
+  track(joints) { if (!this.ready) return; this.tracked = true; this.group.position.set(0, 0, 0); this.group.quaternion.identity(); this.group.scale.setScalar(1); this.inner.matrix.identity(); const m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1); this.arm.updateWorldMatrix(true, false); const inv = this.arm.matrixWorld.clone().invert().multiply(this.group.matrixWorld); for (const n in this.bones) { const j = joints[n]; if (!j) continue; m.compose(j.p, j.q, one).premultiply(inv); m.decompose(this.bones[n].position, this.bones[n].quaternion, this.bones[n].scale); } }
+}
+export const setGhostLight = (v) => { GHOST.uDim.value = v; };

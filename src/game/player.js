@@ -1,0 +1,23 @@
+// Spostarsi: si indica un punto col dito (o con la levetta) e ci si arriva. Le postazioni lontane hanno un segnale luminoso.
+import * as THREE from 'three';
+import { groundAt, walkable } from '../world/spots.js';
+import { clamp, damp } from '../core/noise.js';
+import { LineView } from './rod.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export class Walker {
+  constructor() {
+    this.group = new THREE.Group(); this.line = new LineView(30); this.group.add(this.line.mesh); this.u = { k: { value: 0 }, c: { value: new THREE.Color() }, a: { value: 0 }, t: { value: 0 } }; const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.u, vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float k,a,t; uniform vec3 c; void main(){ float r=length(v), an=atan(v.x,v.y)/6.2831853+.5; float ring=smoothstep(.05,.02,abs(r-.86)), fill=step(an,k)*smoothstep(.09,.05,abs(r-.70)), dot=smoothstep(.16,.10,r), pulse=smoothstep(.06,.0,abs(r-fract(t*.8)*.8))*(1.-fract(t*.8))*.6; gl_FragColor=vec4(c,(ring*.8+fill+dot*.7+pulse)*a); }' }); this.ring = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), m); this.group.add(this.ring);
+    this.marks = []; this.dwell = 0; this.show = 0; this.target = null; this.last = V();
+  }
+  setSpot(spot, cur) { this.spot = spot; this.marks.forEach((m) => this.group.remove(m.g)); this.marks = spot.posts().map((p) => { const g = new THREE.Group(), y = groundAt(spot, p.x, p.z), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { a: { value: 0 }, hot: { value: 0 } }, vertexShader: 'varying float h; void main(){ h=uv.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float h; uniform float a,hot; void main(){ gl_FragColor=vec4(mix(vec3(1.,.72,.32),vec3(.55,1.,.75),hot)*(1.-h)*(1.-h)*a*(.5+hot*.7),1.); }' }); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 5, 24, 1, true).translate(0, 2.5, 0), mat)); g.position.set(p.x, y, p.z); this.group.add(g); return { g, p, mat }; }); }
+  // aim: { o, d, dwell, confirm }. Restituisce { x, z, yaw } quando ci si sposta
+  update(dt, t, aim, head) {
+    let go = null; this.u.t.value = t; const S = this.spot; this.show = damp(this.show, aim ? 1 : 0, aim ? 0.06 : 0.12, dt); this.group.visible = this.show > 0.02; const near = (m) => Math.hypot(m.p.x - head.x, m.p.z - head.z) < 2.5;
+    if (aim) {
+      let hit = null, mark = null; const flat = V(aim.d.x, 0, aim.d.z).normalize(); for (const m of this.marks) { if (near(m)) continue; const v = V(m.p.x - aim.o.x, 0, m.p.z - aim.o.z), l = v.length(); if (v.normalize().dot(flat) > Math.cos(Math.max(0.05, Math.min(0.16, 1.2 / l))) && aim.d.y > -0.32) { mark = m; hit = V(m.p.x, groundAt(S, m.p.x, m.p.z), m.p.z); } } const p = aim.o.clone(), v = aim.d.clone().multiplyScalar(7.5); if (!hit) for (let i = 0; i < 90; i++) { v.y -= 9.8 * 0.022; p.addScaledVector(v, 0.022); const g = groundAt(S, p.x, p.z); if (p.y <= Math.max(g, 0)) { hit = V(p.x, Math.max(g, 0), p.z); break; } }
+      const ok = !!hit && (mark || walkable(S, hit.x, hit.z)) && Math.hypot(hit.x - head.x, hit.z - head.z) > 0.6; if (hit) { if (aim.dwell) { if (ok && hit.distanceTo(this.last) < (mark ? 9 : 0.5)) this.dwell += dt; else this.dwell = Math.max(0, this.dwell - dt * 4); this.last.lerp(hit, 1 - Math.exp(-dt / 0.12)); } this.ring.position.copy(hit).y += 0.035; this.ring.scale.setScalar(mark ? 1.6 : 1); const o = aim.o, h = hit.clone(), top = o.clone().lerp(h, 0.5); top.y = Math.max(o.y, h.y) + Math.min(6, o.distanceTo(h) * 0.16); this.line.curve((q, P) => { P.copy(o).multiplyScalar((1 - q) * (1 - q)).addScaledVector(top, 2 * q * (1 - q)).addScaledVector(h, q * q); }, ok ? [0.75, 1.15, 0.95] : [1.2, 0.35, 0.25]); } this.ring.visible = this.line.mesh.visible = !!hit; this.u.c.value.setRGB(...(ok ? [0.55, 1.0, 0.75] : [1.0, 0.35, 0.25])); this.u.k.value = aim.dwell ? clamp(this.dwell / 0.85) : 0; this.hot = mark; this.ok = ok;
+      if (ok && (aim.dwell ? this.dwell > 0.85 : aim.confirm)) { this.dwell = 0; go = mark ? { x: mark.p.x, z: mark.p.z, yaw: mark.p.yaw, name: mark.p.name } : { x: hit.x, z: hit.z, yaw: null }; }
+    } else this.dwell = 0; this.u.a.value = this.show; this.marks.forEach((m) => { m.g.visible = !near(m); m.mat.uniforms.a.value = this.show; m.mat.uniforms.hot.value = damp(m.mat.uniforms.hot.value, this.hot === m && aim ? 1 : 0, 0.1, dt); }); return go;
+  }
+}

@@ -120,7 +120,7 @@ export class Fishing {
     F.pos.x += F.vel.x * dt; F.pos.z += F.vel.z * dt; const vs = Math.hypot(F.vel.x, F.vel.z); F.beat = 5 + (run ? 13 : 5) * (0.4 + 0.6 * sf); F.phase += dt * F.beat;
     const face = sf > 0.25 && (run || F.air) ? Math.atan2(c.x, c.z) : Math.atan2(-hx, -hz), dh = wrap(face - F.heading); F.heading += dh * Math.min(1, dt * (F.air ? 0.2 : 4)); F.bend = damp(F.bend || 0, clamp(-dh * 0.12, -0.16, 0.16), 0.15, dt);
     this.lure.pos.copy(F.pos); this.lure.vel.set(0, 0, 0); this.top.copy(F.pos); F.wakeT = (F.wakeT || 0) + dt * vs; if (F.wakeT > 0.9 && !F.air && F.pos.y > -0.9) { F.wakeT = 0; this.emit('ripple', { pos: F.pos.clone(), amp: 0.5 + F.length * 0.5 }); }
-    if ((hd < 3.4 || bed > -0.35 && hd < 5.5) && !F.air) { if (sf < 0.28) { this.go('landed'); F.mode = 'landed'; F.vel.set(0, 1.2, 0); this.Lh = Math.max(tip.distanceTo(F.pos), 0.5); F.wig = 1; this.school.clear(); this.emit('splash', { pos: F.pos.clone(), size: 0.8 + F.length * 0.4 }); this.emit('landed', { fish: F }); } else if (F.act !== 'run') { F.act = 'run'; F.t = 0; F.runT = 2.2; this.emit('run', { pos: F.pos.clone() }); } }
+    if ((hd < 3.4 || bed > -0.35 && hd < 5.5) && !F.air) { if (sf < 0.28) { this.go('landed'); this.grabUsed = true; F.mode = 'landed'; F.vel.set(0, 1.2, 0); this.Lh = Math.max(tip.distanceTo(F.pos), 0.5); F.wig = 1; this.school.clear(); this.emit('splash', { pos: F.pos.clone(), size: 0.8 + F.length * 0.4 }); this.emit('landed', { fish: F }); } else if (F.act !== 'run') { F.act = 'run'; F.t = 0; F.runT = 2.2; this.emit('run', { pos: F.pos.clone() }); } }
   }
   lose(why) { this.emit(why, { pos: this.fish.pos.clone(), fish: this.fish }); this.reset(); }
 
@@ -131,7 +131,7 @@ export class Fishing {
     { const mx = F.pos.x - head.x, mz = F.pos.z - head.z, near = reach - 0.14, m = Math.hypot(mx, mz) || 1; if (m < near) { F.pos.x = head.x + mx / m * near; F.pos.z = head.z + mz / m * near; } } // mai addosso alla faccia
     a.copy(F.pos).sub(tip); const d = a.length(); a.divideScalar(d); if (d > this.Lh) { F.pos.copy(tip).addScaledVector(a, this.Lh); const vr = F.vel.dot(a); if (vr > 0) F.vel.addScaledVector(a, -vr); } const w = Math.min(17, F.weight * 9.81); this.pull.copy(a).multiplyScalar(w); this.tension = damp(this.tension, w * 0.7, 0.15, dt); this.slack = damp(this.slack, 0, 0.1, dt);
     F.wig = damp(F.wig, 0.25, 1.4, dt); F.beat = 6 + F.wig * 16; F.phase += dt * F.beat; this.lure.pos.copy(F.pos); this.top.copy(F.pos).addScaledVector(a, -Math.min(0.32, this.Lh * 0.4)); this.lure.vel.set(0, 0, 0); b.copy(F.pos).y -= F.length * 0.45; const near = Math.min(off.distanceTo(F.pos), off.distanceTo(b));
-    if (rig.offGrab && this.stateT > 0.5 && near < 0.24 + F.length * 0.3) { this.go('held'); this.grabUsed = true; F.wig = 0.5; this.tension = 0; this.emit('grab', { fish: F }); }
+    if (rig.offGrab && !this.grabUsed && this.stateT > 0.5 && near < 0.24 + F.length * 0.3) { this.go('held'); this.grabUsed = true; F.wig = 0.5; this.tension = 0; this.emit('grab', { fish: F }); }
   }
   // Tenere o liberare: dal pulsante, dalla mano o lasciando la presa
   choose(what) {

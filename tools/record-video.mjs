@@ -4,20 +4,20 @@
 //   node tools/record-video.mjs info                     (numero di fotogrammi)
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'), FPS = 30, [mode, ...arg] = process.argv.slice(2), W = +(process.env.W || 1920), H = Math.round(W * 9 / 16), STEP = +(process.env.STEP || 1); // STEP > 1: anteprima veloce, un fotogramma ogni STEP
-const root = fileURLToPath(new URL('..', import.meta.url)), T = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2' };
+const root = fileURLToPath(new URL('..', import.meta.url)), T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: mode === 'video' ? { width: W, height: H } : { width: 320, height: 180 } });
 p.on('pageerror', (e) => { console.error('ERRORE', e.message); process.exit(1); });
-await p.goto(`http://localhost:${srv.address().port}/index.html?capture`); await p.waitForFunction('globalThis.ready', null, { timeout: 60000 });
+await p.goto(`http://localhost:${srv.address().port}/index.html?capture`); await p.waitForFunction('globalThis.ready', null, { timeout: 180000 });
 const total = await p.evaluate((FPS) => {
-  globalThis.evs = []; game.listeners.push((n, d, t) => evs.push([director().t, n, d])); demo.start(); let n = 0; while (demo.step(1 / FPS)) n++; const count = evs.length; globalThis.evAll = evs.slice(0, count); return n;
+  globalThis.evs = []; game.listeners.push((n, d, t) => evs.push([director().t, n, d])); demo.start(); let n = 0, k0 = 0; while (demo.step(1 / FPS)) { n++; const w = game.win, k = w.visible ? (1 - w.k) * w.show : 0; if (Math.abs(k - k0) > 0.02) { evs.push([director().t, '@sotto', k]); k0 = k; } } const count = evs.length; globalThis.evAll = evs.slice(0, count); return n;
 }, FPS);
 if (mode === 'info') console.log(total);
 if (mode === 'audio') {
   const wav = await p.evaluate(async ({ dur }) => {
     const sr = 48000, x = new OfflineAudioContext(2, Math.ceil(dur * sr), sr), s = new demo.Sound(x); s.startBeds(0);
     // si programmano le note a blocchi di 2 secondi: tutte insieme rallenterebbero molto il calcolo
-    let e = 0; const chunk = (a) => { s.schedule(Math.min(dur, a + 2.2)); while (e < evAll.length && evAll[e][0] < a + 2.1) { const [t, n, d] = evAll[e++]; s.play(n, d, t); } }; chunk(0); for (let a = 2; a < dur - 1; a += 2) x.suspend(a).then(() => { chunk(a); x.resume(); });
+    let e = 0; const chunk = (a) => { s.schedule(Math.min(dur, a + 2.2)); while (e < evAll.length && evAll[e][0] < a + 2.1) { const [t, n, d] = evAll[e++]; if (n === '@sotto') s.under(d, t); else s.play(n, d, t); } }; chunk(0); for (let a = 2; a < dur - 1; a += 2) x.suspend(a).then(() => { chunk(a); x.resume(); });
     s.master.gain.setValueAtTime(0, 0); s.master.gain.linearRampToValueAtTime(0.9, 1.2); s.master.gain.setValueAtTime(0.9, dur - 2.2); s.master.gain.linearRampToValueAtTime(0, dur - 0.05);
     const buf = await x.startRendering(), n = buf.length, out = new DataView(new ArrayBuffer(44 + n * 4)), str = (o, v) => [...v].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0))); str(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true); out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 4, true);
     const l = buf.getChannelData(0), r = buf.getChannelData(1); let pk = 0; for (let i = 0; i < n; i++) { pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i])); out.setInt16(44 + i * 4, Math.max(-1, Math.min(1, l[i])) * 32767, true); out.setInt16(46 + i * 4, Math.max(-1, Math.min(1, r[i])) * 32767, true); }
@@ -27,15 +27,15 @@ if (mode === 'audio') {
 }
 if (mode === 'video') {
   const from = +arg[0], to = Math.min(total, +arg[1]), ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', arg[2]], { stdio: ['pipe', 'inherit', 'inherit'] });
-  await p.reload(); await p.waitForFunction('globalThis.ready', null, { timeout: 60000 });
+  await p.reload(); await p.waitForFunction('globalThis.ready', null, { timeout: 180000 });
   await p.evaluate(({ from, W, H, total, FPS }) => {
     demo.start(); for (let i = 0; i < from; i++) demo.step(1 / FPS); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), k = W / 1920, F = 'Fredoka';
     globalThis.shoot = (i, every) => { // immagine del gioco + titoli
       for (let q = 0; q < every; q++) demo.step(1 / FPS); demo.render(); x.globalAlpha = 1; x.drawImage(renderer.domElement, 0, 0, W, H); const d = director(), t = i / FPS;
       const text = (s, px, y, size, w, a) => { x.globalAlpha = a; x.font = `${w} ${size * k}px ${F}`; x.fillStyle = '#fff6e3'; x.shadowColor = 'rgba(40,16,4,.55)'; x.shadowBlur = 30 * k; x.fillText(s, px * k, y * k); x.shadowBlur = 0; };
-      if (d.title > 0) { text('La Pesca', 118, 300, 208, 700, d.title); text('Prima versione del gioco VR', 130, 380, 50, 500, d.title); }
-      if (d.step === 1) { const a = Math.min(1, d.st * 2.5, Math.max(0, (4.4 - d.st) * 2.5)); x.globalAlpha = a * 0.8; x.fillStyle = '#0d2228'; x.beginPath(); x.roundRect(60 * k, 948 * k, 760 * k, 76 * k, 38 * k); x.fill(); text('Da qui vedi quello che si vede nel visore', 96, 999, 36, 500, a); }
-      if (d.end > 0) { x.globalAlpha = d.end * 0.76; x.fillStyle = '#0d2228'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; text('La Pesca', 960, 520, 208, 700, d.end); text('Continua… dimmi cosa vuoi migliorare', 960, 620, 54, 500, d.end); x.textAlign = 'left'; }
+      if (d.title > 0) { text('La Pesca', 118, 300, 208, 700, d.title); text('Versione 0.2, a mani nude', 130, 380, 50, 500, d.title); }
+      const cp = d.cap; if (cp && d.t < cp.t1 + 0.4) { const a = Math.max(0, Math.min(1, (d.t - cp.t0) * 3, (cp.t1 + 0.4 - d.t) * 3)); x.font = `600 ${44 * k}px ${F}`; const w = x.measureText(cp.text).width / k + 96; x.globalAlpha = a * 0.84; x.fillStyle = '#0d2228'; x.beginPath(); x.roundRect((960 - w / 2) * k, 952 * k, w * k, 84 * k, 42 * k); x.fill(); x.textAlign = 'center'; text(cp.text, 960, 1010, 44, 600, a); x.textAlign = 'left'; }
+      if (d.end > 0) { x.globalAlpha = d.end * 0.76; x.fillStyle = '#0d2228'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; text('La Pesca', 960, 520, 208, 700, d.end); text('Dimmi cosa vuoi cambiare ancora', 960, 620, 54, 500, d.end); x.textAlign = 'left'; }
       const black = Math.max(0, 1 - t / 0.7, 1 - (total / FPS - t) / 0.8); if (black > 0) { x.globalAlpha = black; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } return c.toDataURL('image/jpeg', 0.94).slice(23);
     };
   }, { from, W, H, total, FPS });

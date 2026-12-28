@@ -105,7 +105,7 @@ const mare = {
   bushes: 170, rocks: { n: 260, layer: 3, tint: [1.12, 1.02, 0.90], inWater: 0.3, big: 1.7 }, reeds: 0, lilies: false, grass: [0.78, 0.76, 0.42],
   water: { deep: [0.003, 0.034, 0.070], body: [0.010, 0.100, 0.125], absorb: [0.42, 0.085, 0.075], wave: 3.4, probe: [0, -60], rad: 900, flow: [0.05, 0.22], size: 220, center: [0, -60], bed: 4,
     glsl: `float spotFoam(vec2 p, float d, float n1, float n2){ float sh=1.-smoothstep(.0,.17,d); float w=sin(d*46.-uTime*1.15+n1*5.); return clamp(sh*smoothstep(.55,.98,w)*smoothstep(.42,.66,n2)*.85+(1.-smoothstep(.0,.035,d))*.75*smoothstep(.3,.6,n2+n1*.3),0.,.92); }` },
-  uw: { fog: [0.022, 0.235, 0.350], vis: 19, light: 0.64, weeds: 0.8, logs: 0, rocks: 1.6, caustic: 1.25, posidonia: 1 },
+  uw: { fog: [0.022, 0.235, 0.350], vis: 19, light: 0.54, weeds: 0.8, logs: 0, rocks: 1.6, caustic: 1.25, posidonia: 1 },
   fish: { orata: 28, spigola: 22, sgombro: 24, sarago: 20, dentice: 8, cernia: 5 },
   posts: () => [{ name: 'Molo', x: 0, z: -7, yaw: 0 }, { name: 'Spiaggia', x: -17, z: mzs(-17) + 1.2, yaw: 0.1 }, { name: 'Scogli del faro', x: 36, z: mzs(36) + 1.2, yaw: -0.4 }],
 };

@@ -25,6 +25,7 @@ export class World {
     this.decks = s.platforms.map((p, i) => new Deck(p, { lago: { lanterns: [0, 5] }, fiume: { lanterns: [1], rope: false, step: 3.6, deep: 4.5 }, mare: { lanterns: [0, 7, 10], deep: 6, step: 3.0 } }[id])); this.decks.forEach((d) => { R.add(d.group); this.hide.push(d.group); this.dyn.push(d); });
     const add = (o, far) => { R.add(o.group || o); this.dyn.push(o); if (!far) this.hide.push(o.group || o); return o; };
     if (id === 'lago') { const b = new Boat(); R.add(b.holder); this.hide.push(b.holder); this.dyn.push(b); add(new Cabin(), true); } if (id === 'fiume') add(new Bridge(46, 6, -34), true); if (id === 'torrente') add(new Waterfall(s.fall, this.water), true); if (id === 'mare') { add(new Lighthouse(86, -50, s), true); }
+    if (this.q > 1) { this.forest.maxNear = 14; this.grass.lim = 550; }
     this.id = id; this.setTime(timeId || s.time, rain); this.moveTo(s.start.x, s.start.z, s.start.yaw, true);
   }
   setTime(timeId, rain = 0) {
@@ -33,10 +34,12 @@ export class World {
   reflect() { const env = this.water.capture(this.r, this.scene, this.hide); this.env?.dispose(); const xr = this.r.xr.enabled; this.r.xr.enabled = false; this.env = this.pm.fromCubemap(env); this.r.xr.enabled = xr; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.75; }
   // Chi gioca si è spostato: alberi veri, erba e ombre lo seguono
   moveTo(x, z, yaw, first) {
-    this.px = x; this.pz = z; if (!first) { this.forest.relod(x, z); this.grass.relod(x, z); } const y = groundAt(this.spot, x, z), D = ATM.uSun.value; this.sun.position.copy(D).multiplyScalar(45).add(new THREE.Vector3(x, y, z)); this.sun.target.position.set(x, y, z); this.water.follow(x, z); this.wild.follow(x, z); this.rain.follow(x, z);
+    this.px = x; this.pz = z; if (!first) { this.forest.relod(x, z); this.grass.relod(x, z); } const y = groundAt(this.spot, x, z), D = ATM.uSun.value; this.sun.position.copy(D).multiplyScalar(45).add(new THREE.Vector3(x, y, z)); this.sun.target.position.set(x, y, z); this.water.follow(x, z); this.wild.follow(x, z); this.rain.follow(x, z); this.r.shadowMap.needsUpdate = true;
     // cassetta: di fianco, dove il terreno regge
     let best = null; for (const [a, b] of [[-0.72, -0.10], [-0.72, 0.25], [0.78, 0.1], [-0.62, 0.55], [0.7, 0.6], [0, 0.85]]) { const cx = x + Math.cos(yaw) * a + Math.sin(yaw) * b, cz = z - Math.sin(yaw) * a + Math.cos(yaw) * b, h = groundAt(this.spot, cx, cz); if (h > 0.03 && Math.abs(h - y) < 0.35) { best = [cx, h, cz]; break; } } best ||= [x - Math.cos(yaw) * 0.7, y, z + Math.sin(yaw) * 0.7]; this.cooler.group.position.set(...best); this.cooler.group.rotation.y = yaw + 0.25;
   }
+  // Alleggerimento progressivo se il visore fatica: 1 ombre ferme, 2 meno alberi ed erba
+  quality(level) { this.q = level; this.r.shadowMap.autoUpdate = level < 1; this.r.shadowMap.needsUpdate = true; this.forest.maxNear = level > 1 ? 14 : 38; this.grass.lim = level > 1 ? 550 : 1500; if (level > 1) { this.forest.relod(this.px, this.pz); this.grass.relod(this.px, this.pz); } }
   update(dt, t) { this.dyn.forEach((d) => d.update?.(t, d instanceof Waterfall ? this.water.u.uLight.value : this.night)); this.wild.update(dt, t); this.rain.update(dt, t); }
 }
 export { SPOTS, TIMES };

@@ -9,7 +9,7 @@ import { Sound } from './audio.js';
 import * as save from './game/save.js';
 
 const $ = (id) => document.getElementById(id), QS = new URLSearchParams(location.search), capture = QS.has('capture'); // capture: il video viene girato fotogramma per fotogramma
-const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation?.(1); renderer.info.autoReset = false; document.body.prepend(renderer.domElement);
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation?.(1); renderer.xr.setFramebufferScaleFactor?.(0.95); renderer.info.autoReset = false; document.body.prepend(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 3500), size = () => { if (renderer.xr.isPresenting) return; renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.6)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 
 await new Promise((r) => setTimeout(r, 30)); // lascia comparire il titolo prima del lavoro pesante
@@ -24,9 +24,10 @@ function setMode(m) {
 }
 let menuT = 0; const fov = (v) => { if (Math.abs(camera.fov - v) > 1e-3) { camera.fov = v; camera.updateProjectionMatrix(); } };
 function fitWindow() { const v = camera.fov * Math.PI / 180, h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect), tall = camera.aspect < 1, w = tall ? h * 0.27 : Math.min(0.30, h * 0.19), hh = tall ? w * 0.95 : w * 0.70; game.winFit = { az: -h / 2 + w + (tall ? 0.035 : 0.07), el: v / 2 - hh - (tall ? 0.24 : 0.06), w, h: hh }; }
-export function tick(dt) {
+let slow = 1 / 72, seen = 0, level = 0; // qualità automatica nel visore
+export function tick(dt, raw = dt) {
   if (sound) { sound.schedule(sound.x.currentTime + 0.4); sound.under(game.win.visible ? (1 - game.win.k) * game.win.show : 0); } game.portrait = mode === 'flat' && innerWidth < innerHeight;
-  if (mode === 'xr') { renderer.xr.updateCamera?.(camera); const o = xr.update(dt, camera, game); game.ui = o.auto ? 1 : 0; game.update(dt, o); return; }
+  if (mode === 'xr') { slow = slow * 0.99 + raw * 0.01; if (++seen > 400 && level < 2 && slow > 1 / 64) { game.world.quality(++level); seen = 0; slow = 1 / 72; } renderer.xr.updateCamera?.(camera); const o = xr.update(dt, camera, game); game.ui = o.auto ? 1 : 0; game.update(dt, o); return; }
   if (mode === 'demo') { if (!director.update(dt)) setMode('menu'); return; }
   if (mode === 'flat') { flat.update(dt); fov(innerWidth < innerHeight ? 74 : 62); fitWindow(); game.update(dt, virtual.update(dt, game)); camera.position.copy(virtual.head.pos); camera.quaternion.copy(virtual.head.quat); return; }
   menuT += dt; game.update(dt, virtual.update(dt, game)); const s = game.start, S = game.world.id, a = { lago: [-5.6, 2.4, 6.9, 2.2, 2.0, -14], fiume: [-6, 2.2, 3.4, 9, 1.8, -14], torrente: [-3, 1.9, 1.2, 8, 2.2, -6], mare: [-9, 2.6, 4, 8, 2.6, -22] }[S]; camera.position.set(s.x + a[0] + Math.sin(menuT * 0.07) * 0.7, a[1] + Math.sin(menuT * 0.11) * 0.15, (S === 'mare' ? 0 : s.z) + a[2]); camera.lookAt(s.x + a[3], a[4], (S === 'mare' ? 0 : s.z) + a[5]); fov(innerWidth < innerHeight ? 70 : 56);
@@ -38,5 +39,5 @@ $('vr').onclick = async () => { audioOn(); try { const s = await navigator.xr.re
 setMode('menu'); $('load').hidden = true; $('go').hidden = false; navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { $('vr').hidden = !ok; if (ok) $('play').classList.add('quiet'); }).catch(() => {});
 if (capture) { // usato da tools/record-video.mjs
   document.head.insertAdjacentHTML('beforeend', '<style>#menu{display:none!important}</style>'); globalThis.demo = { start() { setMode('demo'); $('back').hidden = true; }, step: (dt) => director.update(dt), render: draw, Sound };
-} else renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; tick(dt); draw(); });
+} else renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); const raw = (now - last) / 1000; last = now; tick(dt, Math.min(raw, 0.1)); draw(); });
 Object.assign(globalThis, { tick, draw, setMode, ready: true });

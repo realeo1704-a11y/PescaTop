@@ -32,7 +32,9 @@ function audioOn() {
 function setMode(m) {
   if (mode === 'demo' && m !== 'demo') director.stop();
   mode = m; game.ui = m === 'xr' ? 0 : matchMedia('(pointer:coarse)').matches ? 1 : 2; $('menu').hidden = m !== 'menu'; $('pad').hidden = m !== 'flat'; $('bar').hidden = true; $('back').hidden = m === 'menu' || m === 'xr'; flat.key = ''; flat.active = m === 'flat';
-  game.showHud = m === 'xr' || m === 'demo'; game.setHandsVisible(m !== 'menu'); game.haptic = m === 'xr' ? (h, k, ms) => xr.haptic(h, k, ms) : m === 'flat' && navigator.vibrate ? (h, k, ms) => { if (ms > 40) navigator.vibrate(Math.min(200, ms * k)); } : () => {};
+  game.showHud = m === 'xr' || m === 'demo'; game.setHandsVisible(m !== 'menu');
+  for (const h of [game.R, game.Lh]) h.sleeve.scale.z = m === 'xr' ? 0.62 : 1; // nel visore la manica non deve superare il gomito vero
+  game.haptic = m === 'xr' ? (h, k, ms) => xr.haptic(h, k, ms) : m === 'flat' && navigator.vibrate ? (h, k, ms) => { if (ms > 40) navigator.vibrate(Math.min(200, ms * k)); } : () => {};
   if (m === 'demo') { game.ui = 0; director.start(); }
   if (m === 'flat') { virtual.yaw = 0; virtual.pitch = -0.1; virtual.off = 'rest'; virtual.set('idle'); }
 }

@@ -38,7 +38,7 @@ export class Hand {
     const pts = []; for (let i = 0; i <= 34; i++) { const t = i / 34; pts.push(new THREE.Vector2(0.038 + t * 0.024 + Math.sin(t * 29) * 0.0018 + (i === 0 ? -0.004 : 0), t * 0.40)); }
     const sl = paint(new THREE.LatheGeometry(pts, 56).rotateX(Math.PI / 2), '#8e2f27', (c, x, y, z) => { // scozzese
       const a = Math.atan2(y, x), u = Math.abs(((a / 6.283 * 7) % 1 + 1) % 1 - 0.5), v = Math.abs(((z * 22) % 1 + 1) % 1 - 0.5); if (u > 0.33) c.multiplyScalar(0.36); if (v > 0.33) c.multiplyScalar(0.42); });
-    const sleeve = new THREE.Mesh(sl, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); sleeve.position.set(0, -0.004, 0.036); sleeve.scale.y = 0.88; sleeve.castShadow = true; this.group.add(sleeve);
+    const sleeve = new THREE.Mesh(sl, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); sleeve.position.set(0, -0.004, 0.036); sleeve.scale.y = 0.88; sleeve.castShadow = true; this.group.add(sleeve); this.sleeve = sleeve;
     this.ready = true; this.apply();
   }
   setPose(name, dt, tau = 0.07) {

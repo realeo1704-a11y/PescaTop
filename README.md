@@ -4,7 +4,7 @@ Gioco di pesca in realtà virtuale. Si apre dal browser del visore (Meta Quest, 
 
 **Gioca qui: https://realeo1704-a11y.github.io/PescaTop/** — aprilo dal browser del visore e premi «Entra in VR».
 
-Versione 0.4.1: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
+Versione 0.4.2: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
 
 ## Come si gioca col visore
 

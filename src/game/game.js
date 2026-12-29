@@ -184,8 +184,11 @@ export class Game {
   palm(rig) { const q = rig.L.quat, n = V(0, -1, 0).applyQuaternion(q), f = V(0, 0, -1).applyQuaternion(q), up = UP.clone().addScaledVector(n, -n.y); if (up.lengthSq() < 0.05) up.copy(f); else { up.normalize(); const ang = Math.atan2(V().crossVectors(up, f).dot(n), up.dot(f)); up.applyAxisAngle(n, clamp(ang * 0.55, -0.6, 0.6)); } return { pos: rig.L.palm.clone().addScaledVector(n, 0.004), up, n }; }
   setHandsVisible(v) { this.hidden = !v; }
 
+  // Il fotogramma è fatto di più passate che si parlano con lo stencil (la mascherina dell'acqua). Sul visore three.js butta via
+  // profondità e stencil dopo ogni passata, per risparmiare memoria: qui si tengono fino all'ultima.
   render(cam) {
-    const r = this.renderer, w = this.win, full = w.full, mix = w.visible && !full && (w.k < 0.999 || w.state !== 'win'), g = this.gear; r.autoClear = false; r.clear(true, true, true); const k = w.visible ? (1 - w.k) * w.show : 0; this.pSun.intensity = this.pI[0] * (1 - k * 0.72); this.pHemi.intensity = this.pI[1] * (1 - k * 0.35); if (!full) { if (g.parent !== this.above) this.above.add(g); r.render(this.above, cam); } if (w.visible) { r.render(w.maskScene, cam); r.render(this.under.scene, cam); if (!full) r.render(w.frameScene, cam); } if (full || mix) this.player.add(g); r.render(this.player, cam);
+    const rt = this.renderer.getRenderTarget(), hold = (v) => { if (rt) rt.storeMultisampledDepthBuffer = rt.storeMultisampledStencilBuffer = v; }; hold(true);
+    const r = this.renderer, w = this.win, full = w.full, mix = w.visible && !full && (w.k < 0.999 || w.state !== 'win'), g = this.gear; r.autoClear = false; r.clear(true, true, true); const k = w.visible ? (1 - w.k) * w.show : 0; this.pSun.intensity = this.pI[0] * (1 - k * 0.72); this.pHemi.intensity = this.pI[1] * (1 - k * 0.35); if (!full) { if (g.parent !== this.above) this.above.add(g); r.render(this.above, cam); } if (w.visible) { r.render(w.maskScene, cam); r.render(this.under.scene, cam); if (!full) r.render(w.frameScene, cam); } if (full || mix) this.player.add(g); hold(false); r.render(this.player, cam);
   }
   get state() { return this.logic.state; } get fish() { return this.logic.fish; } get tension() { return this.logic.tension; } get crank() { return this.logic.crank; } get stateT() { return this.logic.stateT; } get inWater() { return this.logic.inWater; } get scene() { return this.above; }
 }

@@ -52,7 +52,7 @@ h1{font-weight:700;font-size:clamp(52px,11.5vw,112px);line-height:.98;letter-spa
 </style>
 <script>
 // Se qualcosa si rompe all'avvio lo si legge sullo schermo, invece di aspettare per sempre
-(function(){var f=function(m){var l=document.getElementById('load');if(window.ready||!l||l.dataset.err)return;l.dataset.err=1;l.textContent='Il gioco non è partito: '+m;var s=document.createElement('small');s.textContent='Mandami una foto di questa schermata. Versione 0.4.1, '+navigator.userAgent;l.appendChild(s)};
+(function(){var f=function(m){var l=document.getElementById('load');if(window.ready||!l||l.dataset.err)return;l.dataset.err=1;l.textContent='Il gioco non è partito: '+m;var s=document.createElement('small');s.textContent='Mandami una foto di questa schermata. Versione 0.4.2, '+navigator.userAgent;l.appendChild(s)};
 addEventListener('error',function(e){if(e.message||e.target&&e.target.src)f(e.message||'manca '+e.target.src)},true);addEventListener('unhandledrejection',function(e){f(e.reason&&e.reason.message||e.reason)});
 if(!HTMLScriptElement.supports||!HTMLScriptElement.supports('importmap'))addEventListener('DOMContentLoaded',function(){f('il browser è troppo vecchio, aggiornalo')})})();
 </script>
@@ -69,7 +69,7 @@ if(!HTMLScriptElement.supports||!HTMLScriptElement.supports('importmap'))addEven
       <button id="play" class="main">Gioca qui</button>
       <button id="demo">Guarda la demo</button>
     </div>
-    <small id="ver">Versione 0.4.1</small>
+    <small id="ver">Versione 0.4.2</small>
   </div>
 </div>
 <div id="bar" class="glass" hidden><b></b><span></span><div><i></i></div><em></em></div>

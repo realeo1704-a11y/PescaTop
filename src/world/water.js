@@ -34,7 +34,7 @@ export class Water {
   }
   setSpot(spot, map) {
     const W = spot.water; this.spot = spot; scale = W.wave; this.mesh.material.dispose?.(); const v3 = (a) => ({ value: new THREE.Vector3(...a) });
-    const U = this.u = { tNormal: { value: normalTexture() }, tMap: { value: map }, tAlb: ground.tAlb, tEnv: { value: null }, tShore: { value: this.shore(spot) }, uProbe: { value: new THREE.Vector3(W.probe[0], 0, W.probe[1]) }, uRipples: this.uR, uDeep: v3(W.deep), uBody: v3(W.body), uAbs: v3(W.absorb), uFlow: { value: new THREE.Vector2(...W.flow) }, uArea: { value: new THREE.Vector3(W.center[0] - W.size / 2, W.center[1] - W.size / 2, W.size) }, uWave: { value: W.wave }, uLight: { value: 1 }, uTint: { value: spot.tint.map((c) => new THREE.Vector3(...c)) }, uLay: { value: new THREE.Vector4(...spot.layers) }, uScl: { value: new THREE.Vector4(...spot.scale) } };
+    const U = this.u = { tNormal: { value: normalTexture() }, tMap: { value: map }, tAlb: ground.tAlb, tEnv: { value: null }, tShore: { value: this.shore(spot, W.probe) }, uProbe: { value: new THREE.Vector3(W.probe[0], 0, W.probe[1]) }, uRipples: this.uR, uDeep: v3(W.deep), uBody: v3(W.body), uAbs: v3(W.absorb), uFlow: { value: new THREE.Vector2(...W.flow) }, uArea: { value: new THREE.Vector3(W.center[0] - W.size / 2, W.center[1] - W.size / 2, W.size) }, uWave: { value: W.wave }, uLight: { value: 1 }, uTint: { value: spot.tint.map((c) => new THREE.Vector3(...c)) }, uLay: { value: new THREE.Vector4(...spot.layers) }, uScl: { value: new THREE.Vector4(...spot.scale) } };
     this.mesh.material = new THREE.ShaderMaterial({ uniforms: U, defines: W.glsl ? { SPOTFOAM: 1 } : {},
       vertexShader: `uniform float uTime; varying vec3 vP; varying vec2 vG; ${WAVE_GLSL} void main(){ vec4 w=modelMatrix*vec4(position,1.); float k=smoothstep(420.,60.,length(position.xz)); vec3 h=waveH(w.xz,uTime)*k; w.y+=h.x; vG=h.yz; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `precision highp float; precision mediump sampler2DArray; uniform float uTime,uLight,uWave; uniform sampler2D tNormal,tMap,tShore; uniform sampler2DArray tAlb; uniform samplerCube tEnv; uniform vec3 uProbe,uDeep,uBody,uAbs,uArea,uTint[4]; uniform vec2 uFlow; uniform vec4 uLay,uScl; varying vec3 vP; varying vec2 vG;
@@ -66,8 +66,10 @@ export class Water {
           #include <colorspace_fragment>
         }` });
   }
-  shore(spot) { // distanza della riva dal punto di ripresa dei riflessi, per direzione
-    const n = 512, W = spot.water, raw = new Float32Array(n), d = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2 - Math.PI; let r = 2; const max = W.rad * 1.6; while (r < max && spot.h(W.probe[0] + Math.sin(a) * r, W.probe[1] - Math.cos(a) * r) < 0.5) r += Math.max(0.4, r * 0.012); raw[i] = Math.min(r + 2.5, 990); }
+  // Sposta il punto da cui si fotografano i riflessi: vicino a chi gioca, così combaciano con quello che vede
+  setProbe(x, z) { const U = this.u; if (Math.hypot(U.uProbe.value.x - x, U.uProbe.value.z - z) < 1) return; U.uProbe.value.set(x, 0, z); U.tShore.value.dispose(); U.tShore.value = this.shore(this.spot, [x, z]); }
+  shore(spot, probe) { // distanza della riva dal punto di ripresa dei riflessi, per direzione
+    const n = 512, W = spot.water, raw = new Float32Array(n), d = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2 - Math.PI; let r = 2; const max = W.rad * 1.6; while (r < max && spot.h(probe[0] + Math.sin(a) * r, probe[1] - Math.cos(a) * r) < 0.5) r += Math.max(0.4, r * 0.012); raw[i] = Math.min(r + 2.5, 990); }
     for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let k = -16; k <= 16; k++) { const g = Math.exp(-k * k / 90); s += raw[(i + k + n) % n] * g; w += g; } d[i * 4] = s / w / 1000; } const h = new Uint16Array(n * 4); for (let i = 0; i < n * 4; i++) h[i] = THREE.DataUtils.toHalfFloat(d[i]); const t = new THREE.DataTexture(h, n, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
   }
   ripple(x, z, amp = 1) { this.ripples[this.next].set(x, z, uTime.value, amp); this.next = (this.next + 1) % MAX_RIPPLES; }

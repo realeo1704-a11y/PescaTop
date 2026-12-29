@@ -33,6 +33,8 @@ export class World {
   }
   // lazy: rimanda la foto dei riflessi (serve a chi gira il video e deve solo raggiungere un certo istante)
   reflect() { if (this.lazy && this.env) { this.due = true; return; } this.due = false; const env = this.water.capture(this.r, this.scene, this.hide); this.env?.dispose(); const xr = this.r.xr.enabled; this.r.xr.enabled = false; this.env = this.pm.fromCubemap(env); this.r.xr.enabled = xr; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 0.75; }
+  // riflessi per una postazione lontana da quella di partenza: si riprende dall'acqua aperta lì davanti
+  probe(x, z) { const s = this.spot, W = s.water; if (Math.hypot(x - s.start.x, z - s.start.z) < 25) { this.water.setProbe(...W.probe); return; } let best = null, m = -0.8; for (const d of [10, 16, 24]) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, h = s.h(px, pz) - d * 0.03; if (h < m) { m = h; best = [px, pz]; } } if (best) this.water.setProbe(...best); }
   // Chi gioca si è spostato: alberi veri, erba e ombre lo seguono
   moveTo(x, z, yaw, first) {
     this.px = x; this.pz = z; if (!first) { this.forest.relod(x, z); this.grass.relod(x, z); } const y = groundAt(this.spot, x, z), D = ATM.uSun.value; this.sun.position.copy(D).multiplyScalar(45).add(new THREE.Vector3(x, y, z)); this.sun.target.position.set(x, y, z); this.water.follow(x, z); this.wild.follow(x, z); this.rain.follow(x, z); this.r.shadowMap.needsUpdate = true;

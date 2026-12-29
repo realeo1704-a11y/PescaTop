@@ -19,11 +19,12 @@ export class Ground {
       mk(idx, m, this.group, true); mk(idU, mu, this.under, false);
     }
   }
+  // Con la VR accesa three.js userebbe gli occhi del visore al posto della camera dall'alto: per questo la si spegne un attimo.
   // Foto dall'alto: colore medio del fondale + profondità (radice, per avere precisione a riva).
   bakeMap(renderer, spot) {
     const W = spot.water, n = 1024, rt = new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.LinearFilter, generateMipmaps: false }), cam = new THREE.OrthographicCamera(-W.size / 2, W.size / 2, W.size / 2, -W.size / 2, 1, 900); cam.position.set(W.center[0], 400, W.center[1]); cam.up.set(0, 0, -1); cam.lookAt(W.center[0], 0, W.center[1]); cam.updateMatrixWorld();
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uC: { value: spot.tint.map((c, i) => new THREE.Vector3(...c)) } }, vertexShader: 'attribute vec4 aW; varying vec4 vW; varying float vY; void main(){ vW=aW; vY=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec4 vW; varying float vY; void main(){ gl_FragColor=vec4(vW.xyz, sqrt(clamp(-vY/14.,0.,1.))); }' });
-    const s = new THREE.Scene(); const list = [this.group, this.under], par = list.map((g) => g.parent); list.forEach((g) => s.add(g)); s.overrideMaterial = mat; const old = renderer.getRenderTarget(), cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc); renderer.setRenderTarget(rt); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); list.forEach((g, i) => { if (par[i]) par[i].add(g); else s.remove(g); }); mat.dispose(); this.map = rt; return rt.texture;
+    const s = new THREE.Scene(); const list = [this.group, this.under], par = list.map((g) => g.parent); list.forEach((g) => s.add(g)); s.overrideMaterial = mat; const old = renderer.getRenderTarget(), cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc); const xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(old); renderer.xr.enabled = xr; renderer.setClearColor(cc, ca); list.forEach((g, i) => { if (par[i]) par[i].add(g); else s.remove(g); }); mat.dispose(); this.map = rt; return rt.texture;
   }
   dispose() { [...this.group.children, ...this.under.children].forEach((m) => m.geometry.dispose()); this.mat.dispose(); this.matU.dispose(); this.map?.dispose(); }
 }

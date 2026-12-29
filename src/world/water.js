@@ -74,8 +74,9 @@ export class Water {
   }
   ripple(x, z, amp = 1) { this.ripples[this.next].set(x, z, uTime.value, amp); this.next = (this.next + 1) % MAX_RIPPLES; }
   follow(x, z) { this.mesh.position.set(Math.round(x), 0, Math.round(z)); }
+  // Il gioco disegna senza pulizia automatica: qui va riaccesa, o nei riflessi resta il luogo di prima
   capture(renderer, scene, hide) {
     this.rt ||= new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const cam = this.cam ||= new THREE.CubeCamera(0.3, 2500, this.rt), P = this.u.uProbe.value; cam.position.set(P.x, 0.35, P.z);
-    const vis = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); this.mesh.visible = false; const xr = renderer.xr.enabled; renderer.xr.enabled = false; cam.update(renderer, scene); renderer.xr.enabled = xr; hide.forEach((o, i) => { o.visible = vis[i]; }); this.mesh.visible = true; this.u.tEnv.value = this.rt.texture; return this.rt.texture;
+    const vis = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); this.mesh.visible = false; const xr = renderer.xr.enabled, clear = renderer.autoClear; renderer.xr.enabled = false; renderer.autoClear = true; cam.update(renderer, scene); renderer.xr.enabled = xr; renderer.autoClear = clear; hide.forEach((o, i) => { o.visible = vis[i]; }); this.mesh.visible = true; this.u.tEnv.value = this.rt.texture; return this.rt.texture;
   }
 }

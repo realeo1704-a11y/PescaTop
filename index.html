@@ -32,7 +32,7 @@ h1{font-weight:700;font-size:clamp(52px,11.5vw,112px);line-height:.98;letter-spa
 #me{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding:9px 24px 9px 9px;border-radius:99px;width:max-content;max-width:100%}
 #ring{--k:0;width:50px;height:50px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:19px;background:radial-gradient(circle closest-side,#5b666e 80%,transparent 82%),conic-gradient(#fff calc(var(--k)*1%),rgba(255,255,255,.26) 0)}
 #me b{display:block;font-weight:600;line-height:1.2}#me span{font-size:14px;color:var(--dim)}
-#load{font-weight:600}#load span{display:block;width:240px;height:8px;margin-top:12px;border-radius:9px;background:rgba(255,255,255,.24);overflow:hidden}#fill{display:block;height:100%;width:8%;border-radius:9px;background:#fff;transition:width .5s var(--ease)}
+#load{font-weight:600}#load small,#ver{display:block;margin-top:10px;font-size:13px;font-weight:500;color:var(--dim)}#load span{display:block;width:240px;height:8px;margin-top:12px;border-radius:9px;background:rgba(255,255,255,.24);overflow:hidden}#fill{display:block;height:100%;width:8%;border-radius:9px;background:#fff;transition:width .5s var(--ease)}
 #bar{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;min-width:170px;max-width:min(92vw,480px);padding:13px 26px;border-radius:30px;text-align:center;pointer-events:none;transition:background .25s}
 #bar.fight{width:min(92vw,480px)}
 #bar.hot{background:rgba(214,58,46,.62)}
@@ -50,6 +50,12 @@ h1{font-weight:700;font-size:clamp(52px,11.5vw,112px);line-height:.98;letter-spa
 #back{bottom:max(26px,env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<script>
+// Se qualcosa si rompe all'avvio lo si legge sullo schermo, invece di aspettare per sempre
+(function(){var f=function(m){var l=document.getElementById('load');if(window.ready||!l||l.dataset.err)return;l.dataset.err=1;l.textContent='Il gioco non è partito: '+m;var s=document.createElement('small');s.textContent='Mandami una foto di questa schermata. Versione 0.4, '+navigator.userAgent;l.appendChild(s)};
+addEventListener('error',function(e){if(e.message||e.target&&e.target.src)f(e.message||'manca '+e.target.src)},true);addEventListener('unhandledrejection',function(e){f(e.reason&&e.reason.message||e.reason)});
+if(!HTMLScriptElement.supports||!HTMLScriptElement.supports('importmap'))addEventListener('DOMContentLoaded',function(){f('il browser è troppo vecchio, aggiornalo')})})();
+</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
@@ -63,6 +69,7 @@ h1{font-weight:700;font-size:clamp(52px,11.5vw,112px);line-height:.98;letter-spa
       <button id="play" class="main">Gioca qui</button>
       <button id="demo">Guarda la demo</button>
     </div>
+    <small id="ver">Versione 0.4</small>
   </div>
 </div>
 <div id="bar" class="glass" hidden><b></b><span></span><div><i></i></div><em></em></div>

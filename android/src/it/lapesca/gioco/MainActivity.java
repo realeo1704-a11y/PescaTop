@@ -37,9 +37,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); try { url = Game.start(this); } catch (IOException ignored) { } }
 
+    /** Indirizzo col numero di versione: dopo un aggiornamento il browser del visore non può riaprire la scheda vecchia. */
+    private String page() {
+        try { return url + "?v=" + getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return url; }
+    }
+
     private void openVr() {
         startForegroundService(new Intent(this, GameService.class));
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(page())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(new Intent(i).setPackage("com.oculus.browser")); } catch (ActivityNotFoundException e) {
             try { startActivity(i); } catch (ActivityNotFoundException e2) { note.setText(getString(R.string.niente_browser) + "\n" + url); }
         }
@@ -68,13 +73,15 @@ public final class MainActivity extends Activity {
         web = new WebView(this); web.setBackgroundColor(getColor(R.color.notte)); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false);
         web.setWebViewClient(new OnlyGame(url));
-        setContentView(web); web.loadUrl(url); immersive();
+        setContentView(web); web.loadUrl(page()); immersive();
     }
 
     /** Dentro l'app si apre solo il gioco. */
     private static final class OnlyGame extends WebViewClient {
         private final String home;
         OnlyGame(String home) { this.home = home; }
+        /** Se la pagina esaurisce la memoria si riapre il gioco invece di chiudere l'app. */
+        @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { ((Activity) v.getContext()).recreate(); return true; }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(home); }
     }
 

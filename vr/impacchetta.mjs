@@ -1,0 +1,4 @@
+// Un solo file JavaScript con gioco, three.js e strato nativo: node vr/impacchetta.mjs <esbuild> <uscita>
+import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url)), [dir, out, entry = path.join(here, 'js/main.mjs')] = process.argv.slice(2), es = createRequire(path.join(path.resolve(dir), 'x.js'))('esbuild');
+const r = await es.build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', target: 'node18', outfile: out, alias: { three: path.join(here, '../vendor/three/three.module.js') }, banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" }, legalComments: 'none', minifySyntax: true, minifyWhitespace: process.env.CHIARO !== '1', logLevel: 'warning', metafile: true }); console.log('pacchetto', Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024), 'KB');

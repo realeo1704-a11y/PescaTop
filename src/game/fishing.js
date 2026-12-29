@@ -20,7 +20,7 @@ export class Fishing {
   get kind() { return KINDS[BAITS[this.bait].tech]; }
   get dry() { return this.tech === 'mosca' && !BAITS[this.bait].sink; } // mosca secca: resta a galla e si guarda da fuori
   get inWater() { return this.state === 'fishing' || this.state === 'fighting'; }
-  go(s) { this.state = s; this.stateT = 0; }
+  go(s) { if (s === 'idle' && this.state !== 'charging') this.fly.hung = false; this.state = s; this.stateT = 0; }
   reset() { this.fish = null; this.school.clear(); this.tension = 0; this.pull.set(0, 0, 0); this.lure.pos.copy(this.rod.tip).y -= 0.5; this.lure.vel.set(0, 0, 0); this.L = LINE.hang; this.crank.on = false; this.prev = null; this.rod.prevRigid = null; this.fly.reset(); this.strip.on = false; this.go('idle'); }
 
   update(dt, rig) {
@@ -49,9 +49,8 @@ export class Fishing {
     this.peakT += dt; a.copy(R.tipVel).setY(0); if (a.length() > this.peak.length() || this.peakT > 0.13) { this.peak.copy(a); this.peakT = 0; }
     const flying = this.tech === 'mosca'; this.se = Math.max(0, this.se - dt * 0.55);
     switch (this.state) {
-      case 'idle': case 'charging': if (flying && this.state === 'charging') { this.volley(dt, pos, tip, rig); break; } this.L = damp(this.L, LINE.hang, 0.15, dt); this.pendulum(dt, tip, this.L, 0.02); if (rig.rodHeld !== false) this.gesture(dt, rig); break;
+      case 'idle': case 'charging': if (flying) { this.volley(dt, pos, tip, rig); break; } this.L = damp(this.L, LINE.hang, 0.15, dt); this.pendulum(dt, tip, this.L, 0.02); if (rig.rodHeld !== false) this.gesture(dt, rig); break;
       case 'flying': {
-        if (flying) { const F = this.fly; if (F.settle(dt, tip)) { L.pos.copy(F.end); this.touch(pos, tip, 0, this.env.h(L.pos.x, L.pos.z)); } else F.point(F.out, tip, L.pos); this.top.copy(L.pos); break; }
         L.vel.y -= 9.81 * dt; L.vel.addScaledVector(L.vel, -0.0135 * L.vel.length() * dt); L.pos.addScaledVector(L.vel, dt); const wy = this.env.waveHeight(L.pos.x, L.pos.z, this.t), g = this.env.h(L.pos.x, L.pos.z);
         if (g > 0.05 && L.pos.y < g || L.pos.y <= wy + 0.02) {
           if (g > -0.25) { this.emit('land'); this.go('idle'); break; } this.touch(pos, tip, wy, g);
@@ -69,20 +68,16 @@ export class Fishing {
     const L = this.lure, E = this.env; this.L = tip.distanceTo(L.pos) + 0.35; L.vel.set(0, 0, 0); this.top.copy(L.pos); this.topV = -0.7; L.pos.y = wy - 0.02; this.go('fishing'); this.fish = null; this.speed = 0; this.moved = 9; this.nib = 0; this.entry = L.pos.clone();
     this.school.populate(a.set(L.pos.x, Math.max(g + 0.4, -BAITS[this.bait].deep), L.pos.z).clone(), E.spot, E.time, E.rain, this.forced, this.bait); this.pe = 0; this.popT = 9; this.ja = 0; this.surge = 0; this.lift = 0; this.se = 0; this.tipS = tip.y; this.emit('plop', { pos: L.pos.clone(), dist: Math.hypot(L.pos.x - pos.x, L.pos.z - pos.z) });
   }
-  // Volteggi: canna avanti, pausa, canna indietro, pausa. Si posa lasciando il grilletto, oppure (a mani nude) fermando la canna in avanti
+  // A mosca la coda è sempre una corda libera: si frusta indietro e avanti, si allunga, e quando la mosca tocca l'acqua davanti a noi si pesca
   volley(dt, pos, tip, rig) {
-    const F = this.fly, R = this.rod, L = this.lure, fw = a.copy(rig.headFwd).setY(0).normalize().clone(), back = -R.dir.dot(fw), sp = R.rigidVel.dot(fw) * R.k, max = 9.6 * this.gear.cast * (this.env.spot.cast ? 0.70 : 1), ev = F.step(dt, sp, back, fw, max); if (ev) this.emit('swish', { good: F.good, n: F.n, len: F.len, fwd: ev === 'avanti' });
-    F.point(F.out, tip, L.pos); L.vel.set(0, 0, 0); this.top.copy(L.pos); this.L = 0.8; this.slack = 0; this.tension = 0; if (rig.rodHeld === false) { this.go('idle'); F.reset(); this.emit('uncock'); return; }
-    const ahead = F.dir > 0 && !F.fresh; if (!rig.auto && !rig.castHeld) F.drop = true; if (rig.auto) F.drop = ahead && sp > -1.6 && (F.waited > 0.34 || R.dir.y < 0.30 && F.u > 0.35);
-    if (F.drop && ahead && F.waited < 0.9) { this.lay(pos, tip); return; } if (this.stateT > 1.2 && (F.drop || rig.auto) && F.waited > 1.6) { this.go('idle'); F.reset(); this.emit(F.drop ? 'weak' : 'uncock'); }
-  }
-  lay(pos, tip) { // cerca acqua dove posare la mosca, accorciando se di fronte c'è la riva
-    const F = this.fly, E = this.env; for (let d = 1.7 + F.len + (F.good ? 1.1 : 0); d > 2.8; d -= 0.4) { const x = pos.x + F.fw.x * d, z = pos.z + F.fw.z * d; if (E.h(x, z) < -0.28) { F.lay(b.set(x, 0.0, z)); this.go('flying'); this.emit('cast', { speed: 7, tip: 0, fly: true }); return; } } this.go('idle'); F.reset(); this.emit('land');
+    const F = this.fly, R = this.rod, L = this.lure, E = this.env, fw = a.copy(rig.headFwd).setY(0).normalize().clone(), max = 9.6 * this.gear.cast * (E.spot.cast ? 0.88 : 1), ev = F.step(dt, tip, rig.rodHeld === false ? 0 : R.rigidVel.dot(fw) * R.k, fw, (x, z) => Math.max(0, E.ground(x, z)), max);
+    L.pos.copy(F.end); L.vel.set(0, 0, 0); this.top.copy(L.pos); this.L = LINE.hang; this.slack = 0; this.tension = 0; if (ev) { if (this.state === 'idle') this.go('charging'); this.emit('swish', { good: F.good, n: F.n, len: F.len, fwd: ev === 'avanti' }); } else if (this.state === 'charging' && !F.casting) this.go('idle');
+    if (this.state !== 'charging' || F.wet < 0.10 || F.dir < 0 || F.idle < 0.35) return; const dx = L.pos.x - pos.x, dz = L.pos.z - pos.z; if (dx * fw.x + dz * fw.z < 2.6) return; const g = E.h(L.pos.x, L.pos.z); if (g > -0.25) { if (F.wet > 0.4) { this.emit('land'); this.go('idle'); } return; } this.emit('cast', { speed: 7, tip: 0, fly: true }); this.touch(pos, tip, 0, g);
   }
 
   // Lancio: col controller si tiene e si lascia il grilletto; a mani nude basta il gesto
   gesture(dt, rig) {
-    const R = this.rod, fw = a.copy(rig.headFwd).setY(0).normalize(), back = -R.dir.dot(fw), sp = R.tipVel.dot(fw) * R.k, start = () => { this.go('charging'); this.emit('bail'); if (this.tech === 'mosca') this.fly.begin(fw, 3.2, 0.8, this.lure.pos); };
+    const R = this.rod, fw = a.copy(rig.headFwd).setY(0).normalize(), back = -R.dir.dot(fw), sp = R.tipVel.dot(fw) * R.k, start = () => { this.go('charging'); this.emit('bail'); };
     if (!rig.auto) { if (this.state === 'idle' && rig.castHeld && !this.castLock) start(); else if (this.state === 'charging' && !rig.castHeld) this.launch(rig); if (!rig.castHeld) this.castLock = false; return; }
     if (this.state === 'idle') { this.wind = back > 0.10 && R.dir.y > 0.05 ? this.wind + dt : Math.max(0, this.wind - dt * 2); if (this.wind > 0.16 && this.stateT > 0.5) { this.fwdPeak = 0; this.wind = 0; start(); } }
     else { // caricata: la lenza parte quando la frustata in avanti smette di accelerare
@@ -117,7 +112,7 @@ export class Fishing {
     let N = clamp(over * 5, 0, 4); if (T === 'jigging') N += 1.4 + Math.max(0, this.vy) * 2.2; if (T === 'spinning' && this.speed > 0.15) N += 1.2 + Math.sin(this.t * 60) * 0.5 * Math.min(1, this.speed); if (T === 'fondo' && !bite) N += 1.6; if (bite) N += 5 + 5 * Math.max(0, Math.sin(F.t * 17)); N += this.tug * 6; this.tug = damp(this.tug, 0, 0.08, dt); this.tension = damp(this.tension, N, 0.05, dt); this.pull.copy(L.pos).sub(tip).normalize().multiplyScalar(N);
     if (Math.hypot(L.pos.x - pos.x, L.pos.z - pos.z) < 2.3 && this.stateT > 0.6 && !bite || bed > -0.12) { this.fish = null; this.school.clear(); this.go('idle'); this.L = Math.min(this.L, d); this.emit('lineIn'); return; }
     // a mosca, senza pesci in bocca, la canna indietro solleva la coda dall'acqua: si riparte coi volteggi
-    if (T === 'mosca' && !bite && this.stateT > 0.8) { const fw = a.copy(rig.headFwd).setY(0).normalize(); if ((rig.auto || rig.castHeld) && back > 2.6 && -this.rod.dir.dot(fw) > -0.15) { this.fish = null; this.school.clear(); this.emit('lift', { pos: L.pos.clone().setY(0) }); this.fly.begin(fw, clamp(d * 0.85, 3.2, 8), d, L.pos); this.go('charging'); return; } if (rv.y > 1.0 && back < 1.6 && !this.mended) { this.mended = true; this.L += 0.7; this.emit('mend', { pos: L.pos.clone() }); } else if (rv.y < 0.3) this.mended = false; }
+    if (T === 'mosca' && !bite && this.stateT > 0.8) { const fw = a.copy(rig.headFwd).setY(0).normalize(); if (back > 2.6 && -this.rod.dir.dot(fw) > -0.15) { this.fish = null; this.school.clear(); this.emit('lift', { pos: L.pos.clone().setY(0) }); this.fly.lift(tip, L.pos, this.slack + 0.12, (x, z) => E.waveHeight(x, z, this.t)); this.go('charging'); return; } if (rv.y > 1.0 && back < 1.6 && !this.mended) { this.mended = true; this.L += 0.7; this.emit('mend', { pos: L.pos.clone() }); } else if (rv.y < 0.3) this.mended = false; }
     // ferrata: colpo di canna verso l'alto o all'indietro
     if (rv.y > 1.7 || back > 2.2) { if (bite) this.hook(tip); else if (!act && T !== 'mosca' && !this.jerk) { this.jerk = 1; const near = this.school.fish.some((f) => f.mode === 'follow' && f.pos.distanceTo(L.pos) < 1.2); if (near) { this.school.scare(L.pos, 3); this.emit('early'); } } } else if (rv.y < 0.5) this.jerk = 0;
   }

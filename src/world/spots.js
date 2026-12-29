@@ -82,7 +82,7 @@ const torrente = {
   trees: { n: 2300, at: (r) => { const x = (r() - 0.5) * 2 * (24 + 260 * r()), far = r() < 0.6, e = 2.6 + Math.pow(r(), 1.7) * 210; return { x, z: far ? tzf(x) - e : tzb(x) + e + 1.5 }; }, ok: (x, z, e) => e > 2.4 && !(Math.abs(x) < 5.5 && z > 0 && z < 10) && !(tC(x, z) > -1.5 && tC(x, z) < 3), mix: (e, n, r) => (n > 0.24 && r < 0.5 ? 'pioppoV' : r < 0.55 ? 'abete' : r < 0.82 ? 'pino1' : 'pino2'), h: [9, 19], extra: () => [] },
   bushes: 90, rocks: { n: 330, layer: 2, tint: [0.88, 0.94, 0.88], inWater: 0.45, big: 1.5 }, reeds: 0, lilies: false, grass: [0.50, 0.70, 0.36],
   water: { deep: [0.010, 0.060, 0.058], body: [0.045, 0.125, 0.105], absorb: [0.52, 0.18, 0.20], wave: 0.75, probe: [0, -5], rad: 26, flow: [-1.05, 0.06], size: 84, center: [-4, -5], bed: 5,
-    glsl: `float spotFoam(vec2 p, float d, float n1, float n2){ float rap=smoothstep(-11.,-19.,p.x); float fall=exp(-pow(length((p-vec2(${(CLIFF - 1.6).toFixed(1)},-5.))/vec2(3.6,3.0)),2.)); float streak=smoothstep(.50,.78,n1*.6+n2*.5+rap*.22+fall*.6); return clamp(streak*(rap*.75+fall*1.5+.05)+fall*.6,0.,.95); }` },
+    glsl: `float spotFoam(vec2 p, float d, float n1, float n2){ float rap=smoothstep(-11.,-19.,p.x); float fall=exp(-pow(length((p-vec2(${(CLIFF - 1.6).toFixed(1)},-5.))/vec2(3.6,3.0)),2.)); float streak=smoothstep(.52,.80,n1*.6+n2*.5+rap*.10+fall*.6); return clamp(streak*(rap*.68+fall*1.5+.05)+fall*.6,0.,.95); }` },
   fall: { x: CLIFF + 0.35, z: -5, w: 3.4, h: 6.6 },
   uw: { fog: [0.095, 0.290, 0.270], vis: 11.5, light: 0.66, weeds: 0.15, logs: 0.6, rocks: 2.4, caustic: 1.3, bubbles: 1 },
   fish: { trota: 30, temolo: 19, salmerino: 16, iridea: 14, marmorata: 9, vairone: 12, scazzone: 8, huchen: 3.5, regina: 1.4 },

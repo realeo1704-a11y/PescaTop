@@ -27,8 +27,8 @@ export class VirtualRig {
   // Volteggi: la canna va da dietro (118°) ad avanti (50°) e si ferma; riparte quando la coda si è stesa
   volley(dt, game) {
     const p = this.p, F = (game.logic || game).fly, A = this.vs > 0 ? [0.19, -0.20, -0.50, D(50), D(2)] : [0.24, -0.11, -0.30, D(118), D(-3)], dur = 0.31; this.vt += dt; const k = clamp(this.vt / dur), e = k * k * k * (k * (6 * k - 15) + 10); for (let i = 0; i < 5; i++) p[i] = lerp(this.vf[i], A[i], e); this.pv.fill(0);
-    const last = this.mode === 'swing' && this.vs > 0 && this.vn >= this.need; if (last && k > 0.4) this.out.castHeld = false; if (last) { if (game.state === 'flying' || game.state === 'idle' && this.vt > 1.2 || this.vt > 3) { this.set('follow'); this.lowT = 0; } return; }
-    if (k >= 1 && (F.dir === this.vs && F.u > 1.04 || this.vt > 1.7)) { this.vs = -this.vs; this.vt = 0; this.vf = [...p]; if (this.vs > 0) this.vn++; }
+    const last = this.mode === 'swing' && this.vs > 0 && this.vn >= this.need; if (last && k > 0.4) this.out.castHeld = false; if (last) { if (this.vt > 0.75) { this.set('follow'); this.lowT = 0; } return; }
+    if (k >= 1 && (F.dir === this.vs && F.idle > 0.3 && (F.ext > 0.9 || F.best > 0.75 && F.ext < F.best - 0.03) || this.vt > 1.3)) { this.vs = -this.vs; this.vt = 0; this.vf = [...p]; if (this.vs > 0) this.vn++; }
   }
   B(x, y, z) { return V(x, y, z).applyAxisAngle(UP, this.base.yaw + this.body).add(this.head.pos); }
 

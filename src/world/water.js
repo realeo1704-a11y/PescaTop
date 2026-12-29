@@ -60,7 +60,9 @@ export class Water {
           foam+=inA*spotFoam(p,sd,s2.z,s3.z);
           #endif
           float cr=smoothstep(.085,.13,length(vG))*smoothstep(.60,.76,s2.z*.6+s3.z*.5)*step(2.,uWave); foam+=cr*.5*far;
-          float edge=smoothstep(.10,.0,sd+n2.x*.02); foam=clamp(foam+edge*.16*smoothstep(.45,.6,s3.z),0.,.94); col=mix(col,(uSunCol*.17+vec3(.42,.46,.50)*uLight),foam);
+          // schiuma a pizzo, leggera dove l'onda sale sulla sabbia
+          float edge=smoothstep(.10,.0,sd+n2.x*.02); foam=clamp(foam+edge*.16*smoothstep(.45,.6,s3.z),0.,.94);
+          { float s4=texture2D(tNormal,q*.83+vec2(-.017,.023)*t).z, near=smoothstep(34.,6.,dist), hole=mix(s3.z,s3.z*.5+s4*.5,near); float lace=smoothstep(.40,.66,hole+foam*.10); foam*=mix(.22,1.,lace)*mix(.34,1.,smoothstep(.004,.050,sd)); } col=mix(col,(uSunCol*.17+vec3(.42,.46,.50)*uLight),foam);
           col=airFog(col,vP-cameraPosition,cameraPosition.y); gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

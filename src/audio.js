@@ -57,7 +57,7 @@ export class Sound {
     const p = d.pan || 0, r = this.r, S = Math.min(1.4, d.size ?? 0.5), far = d.far ?? 0.7;
     switch (name) {
       case 'bail': this.noise(t, { dur: 0.03, f0: 3200, q: 3, g: 0.12 }); this.tone(t, { f0: 1500, dur: 0.03, g: 0.05, type: 'square' }); break;
-      case 'cast': this.noise(t, { dur: 0.34, f0: 500, f1: 2600, q: 1.3, g: 0.34, a: 0.05 }); this.noise(t + 0.08, { dur: 1.1, f0: 5200, f1: 2400, q: 5, g: 0.045, a: 0.1, curve: 2 }); break;
+      case 'cast': if (d.fly) break; this.noise(t, { dur: 0.34, f0: 500, f1: 2600, q: 1.3, g: 0.34, a: 0.05 }); this.noise(t + 0.08, { dur: 1.1, f0: 5200, f1: 2400, q: 5, g: 0.045, a: 0.1, curve: 2 }); break;
       case 'swish': this.noise(t, { dur: d.fwd ? 0.26 : 0.30, f0: d.fwd ? 700 : 520, f1: d.fwd ? 2900 : 2100, q: 1.6, g: d.good ? 0.20 : 0.10, a: 0.05, pan: d.fwd ? 0.05 : 0.25 }); this.noise(t + 0.12, { dur: 0.55, f0: 4200, f1: 1800, q: 4, g: 0.022, a: 0.12, curve: 2 }); break;
       case 'strip': this.noise(t, { dur: 0.16, f0: 1500, f1: 2600, q: 2.2, g: 0.06, a: 0.03, pan: -0.2 }); break;
       case 'lift': this.noise(t, { dur: 0.35, f0: 1200, f1: 3000, q: 0.8, g: 0.12, a: 0.05, pan: p, wet: 0.2 }); break;

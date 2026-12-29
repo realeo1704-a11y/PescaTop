@@ -4,7 +4,7 @@ Gioco di pesca in realtà virtuale. Si apre dal browser del visore (Meta Quest, 
 
 **Gioca qui: https://realeo1704-a11y.github.io/PescaTop/** — aprilo dal browser del visore e premi «Entra in VR».
 
-Versione 0.4: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
+Versione 0.4.1: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
 
 ## Come si gioca col visore
 
@@ -12,7 +12,7 @@ Versione 0.4: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di
 | --- | --- | --- |
 | Impugnare la canna | Stringi il pugno destro. Mano aperta o indice teso: la posi accanto a te | È sempre nella mano destra |
 | Lanciare | Porta la canna dietro la spalla e frusta in avanti: parte da sola | Uguale, tenendo il grilletto e lasciandolo nella frustata |
-| Lancio a mosca | Canna indietro, pausa, avanti, pausa: a ogni volteggio la coda si allunga. Per posarla ferma la canna in avanti | Uguale, tenendo il grilletto; lascialo per posare |
+| Lancio a mosca | Canna indietro, pausa, avanti, pausa: a ogni volteggio la coda si allunga. Per posarla ferma la canna in avanti | Uguale, senza grilletto |
 | Recupero a mosca | Pizzica la coda con la sinistra davanti all'impugnatura e tirala verso di te, un pezzo alla volta | Uguale, con grip o grilletto |
 | Girare il mulinello | Pizzica la manovella con la sinistra e falla girare | Prendila con grip o grilletto e falla girare |
 | Ferrare | Alza la canna di scatto quando un pesce abbocca | Uguale |
@@ -72,7 +72,8 @@ Three.js e WebXR, senza passaggi di build. Terreni, pesci, esche e suoni sono ge
 src/game/fishing.js     regole: lancio, tecniche, abboccata, combattimento, scelta
 src/game/school.js      comportamento dei pesci sott'acqua
 src/game/species.js     i pesci e i loro valori      src/game/tackle.js   tecniche, esche e canne
-src/game/fly.js         la coda di topo: volteggi, ansa, posa
+src/game/fly.js         la coda di topo, una corda fisica con peso e inerzia
+src/world/scatter.js     dove stanno le rocce, lontano dalle postazioni
 src/game/zones.js       dove stanno i pesci, secondo luogo, ora e meteo
 src/game/missions.js    missioni, premi e livelli
 src/world/spots.js      i sei luoghi: forma del terreno, piante, acqua, pesci

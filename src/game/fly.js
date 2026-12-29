@@ -1,35 +1,35 @@
-// Pesca a mosca: l'esca non pesa nulla, a volare è la coda di topo. Si volteggia avanti e indietro, ogni volta si aspetta
-// che la coda si stenda, e alla fine la si posa. Solo matematica: la stessa curva serve alle regole e al disegno.
+// Pesca a mosca: l'esca non pesa nulla, a volare è la coda di topo. Qui la coda è una corda vera, con peso, inerzia e resistenza
+// dell'aria: segue la mano qualunque cosa faccia. Volteggiando si allunga; quando tocca l'acqua si pesca.
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/noise.js';
 
-const V = () => new THREE.Vector3(), a = V(), b = V(), c = V();
+const V = () => new THREE.Vector3(), a = V(), b = V(), N = 30, REST = 1.5;
 export class FlyLine {
-  constructor() { this.fw = new THREE.Vector3(0, 0, -1); this.from = V(); this.end = V(); this.reset(); }
-  // dir: verso in cui si sta stendendo (+1 avanti, -1 dietro); u: quanto è stesa (1 = tutta); len: metri di coda in aria
-  reset() { this.dir = 1; this.u = 1; this.dur = 0.5; this.len = 3.2; this.out = 0.8; this.vp = 0; this.n = 0; this.good = true; this.fresh = true; this.drop = false; this.v = -1; this.mix = 1; this.w = 0; } // w: secondi dall'ultimo ribaltamento
-  begin(fw, len, out, from) { this.reset(); this.fw.copy(fw); this.len = len; this.out = out; this.from.copy(from); this.mix = 0; }
-  // sp: velocità in avanti della punta; back: quanto la canna è inclinata all'indietro. Restituisce 'avanti' | 'dietro' quando la coda si ribalta
-  step(dt, sp, back, fw, max) {
-    this.fw.lerp(fw, 1 - Math.exp(-dt / 0.3)).setY(0).normalize(); this.u += dt / this.dur; this.w += dt; this.out = damp(this.out, this.len, 0.18, dt); this.mix = Math.min(1, this.mix + dt / 0.35);
-    if (this.fresh) { if (back > 0.08) { this.fresh = false; this.dir = -1; this.u = 0; this.w = 0; this.vp = 0; } else return null; }
-    const s = -sp * this.dir; this.vp = Math.max(this.vp * (1 - 1.2 * dt), s); if (this.vp < 3.4 || s > this.vp * 0.6) return null;
-    // lo stop della canna: la coda si ribalta. Se si era stesa bene si allunga, altrimenti perde slancio
-    this.good = this.w > this.dur * 0.85 && this.w < this.dur + 1.3; this.w = 0; this.len = this.good ? Math.min(max, this.len + 1.7) : Math.max(2.8, this.len - 0.3); this.dir = -this.dir; this.u = this.u > 0.8 ? 0 : clamp(1 - this.u, 0, 0.6); this.vp = 0; this.dur = clamp(this.len / 12.5, 0.36, 0.95); this.n += this.good ? 1 : 0; return this.dir > 0 ? 'avanti' : 'dietro';
+  constructor() { this.p = Array.from({ length: N }, V); this.v = Array.from({ length: N }, V); this.q = Array.from({ length: N }, V); this.fw = new THREE.Vector3(0, 0, -1); this.reset(); }
+  // len: metri di coda fuori dalla punta; n: volteggi riusciti; dir: verso dell'ultima frustata; idle: secondi dall'ultima frustata
+  reset(tip) { this.len = this.goal = REST; this.vp = 0; this.side = 0; this.lock = 0; this.n = 0; this.dir = 0; this.idle = 9; this.good = true; this.ext = this.best = 0; this.wet = 0; this.shot = false; this.hung = !!tip; if (tip) this.p.forEach((p, i) => { p.copy(tip); p.y -= REST * i / (N - 1); this.v[i].set(0, 0, 0); }); }
+  get end() { return this.p[N - 1]; }
+  get casting() { return this.idle < 3.0; }
+  // si riparte dalla coda posata sull'acqua
+  lift(tip, end, slack, wave) { const d = Math.max(REST, tip.distanceTo(end)); this.reset(tip); this.len = d; this.goal = clamp(d, REST, 8); this.p.forEach((p, i) => { laid(i / (N - 1), tip, end, slack, 0, p, wave); this.v[i].set(0, 0, 0); }); this.idle = 0; this.dir = 1; }
+  // tip: punta della canna; sp: sua velocità in avanti (senza le vibrazioni); floor(x, z): quota sotto cui non si va; max: lunghezza massima
+  step(dt, tip, sp, fw, floor, max) {
+    if (!this.hung || this.p[0].distanceToSquared(tip) > 4) this.reset(tip); const P = this.p, W = this.v, Q = this.q; let ev = null; this.idle += dt; this.fw.lerp(fw, 1 - Math.exp(-dt / 0.3)).setY(0).normalize();
+    // frustata: la punta accelera e poi si ferma. Allo stop la coda prosegue da sola e si stende
+    const s = Math.abs(sp), d = Math.sign(sp); if (this.lock && (s < 1.4 || d !== this.lock)) this.lock = 0; if (!this.lock && s > 1.8 && d !== this.side) { this.side = d; this.vp = 0; } this.vp = Math.max(this.vp * (1 - 0.9 * dt), d === this.side ? s : 0);
+    if (this.vp > 2.8 && (d !== this.side || s < this.vp * 0.45)) {
+      const k = clamp((this.vp - 3) / 9), room = this.best > 0.6 && this.idle < 1.7 || this.len < 2.6; this.good = room; if (this.dir !== this.side || this.idle > 0.8) { if (room) { this.n++; this.goal = Math.min(max, Math.max(this.goal, 2.4) + 1.2 + 0.9 * k); } else this.goal = Math.max(2.4, this.goal - 0.2); }
+      this.dir = this.side; this.idle = 0; this.vp = 0; this.side = 0; this.lock = this.dir; this.shot = false; this.best = 0; ev = this.dir > 0 ? 'avanti' : 'dietro'; const push = 7 + 9 * k; for (let i = 1; i < N; i++) { const w = i / (N - 1), h = W[i]; const go = h.dot(this.fw) * this.dir; h.addScaledVector(this.fw, this.dir * Math.max(0, push * (0.55 + 0.45 * w) - go) * 0.75); h.y += (this.dir < 0 ? 1.7 : 0.5) * w; }
+    }
+    if (this.dir > 0 && !this.shot && this.idle > 0.3 && this.good) { this.shot = true; this.goal = Math.min(max, this.goal + 0.7); } // in avanti scivola fuori ancora un po' di coda
+    if (!this.casting) { this.n = 0; this.goal = damp(this.goal, REST, 0.8, dt); } const L0 = this.len; this.len = damp(this.len, this.goal, this.goal > this.len ? 0.22 : 0.35, dt); const seg = this.len / (N - 1), fresh = clamp(1 - this.idle / 0.9), grav = 9.81 * lerp(1, 0.30, fresh * clamp(this.len / 4)), near = Math.exp(-lerp(1.1, 2.6, 1 - fresh) * dt), across = Math.exp(-lerp(2.2, 3.4, 1 - fresh) * dt);
+    Q[0].copy(P[0]); P[0].copy(tip); for (let i = 1; i < N; i++) { const v = W[i]; a.copy(P[Math.min(N - 1, i + 1)]).sub(P[i - 1]).normalize(); const t = v.dot(a); b.copy(a).multiplyScalar(t); v.sub(b).multiplyScalar(across).addScaledVector(b, near); v.y -= grav * dt; const m = v.length(); if (m > 32) v.multiplyScalar(32 / m); Q[i].copy(P[i]); P[i].addScaledVector(v, dt); }
+    for (let k = 0; k < 16; k++) for (let i = 1; i < N; i++) { a.copy(P[i]).sub(P[i - 1]); const l = a.length() || 1e-6; if (l <= seg) continue; a.multiplyScalar((l - seg) / l); if (i === 1) P[1].sub(a); else { P[i].addScaledVector(a, -0.52); P[i - 1].addScaledVector(a, 0.48); } }
+    for (let i = 1; i < N; i++) { a.copy(P[i]).sub(tip); const l = a.length(), m = seg * i; if (l > m) P[i].copy(tip).addScaledVector(a, m / l); const f = floor(P[i].x, P[i].z) + 0.006; let on = false; if (P[i].y < f) { P[i].y = f; on = true; } W[i].copy(P[i]).sub(Q[i]).divideScalar(dt); if (on) { const g = Math.exp(-9 * dt); W[i].x *= g; W[i].z *= g; W[i].y = Math.max(0, W[i].y); } if (i === N - 1) this.wet = on ? this.wet + dt : 0; }
+    a.copy(this.end).sub(tip); this.ext = this.dir ? clamp(a.dot(this.fw) * this.dir / this.len) : 0; this.best = Math.max(this.best, this.ext); return ev;
   }
-  get waited() { return (this.u - 1) * this.dur; } // secondi da quando la coda è tutta stesa
-  // posa sull'acqua: end = dove cade la mosca
-  lay(end) { this.end.copy(end); this.v = 0; }
-  settle(dt, tip) { this.u += dt / this.dur; this.mix = 1; if (this.u > 0.5) this.v += dt / 0.85; this.out = damp(this.out, tip.distanceTo(this.end) + 0.08, 0.16, dt); return this.v >= 1; }
-  // punto della coda a s metri dalla punta della canna, in aria
-  air(s, tip, out) {
-    const L = this.out, u = clamp(this.u), xl = L * (1 - Math.pow(1 - u, 1.5)), h = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.94 + 0.02)), 0.6) * Math.min(1, L / 4), r = h * 0.42 + 1e-3, q = s - xl, al = xl - Math.hypot(q, r) + r * (u < 1 ? 1 : 0), X = this.dir * al, over = Math.max(0, this.waited);
-    out.copy(tip).addScaledVector(this.fw, X); out.y += h * smoothstep(-1.4, 1.4, q / r) - (X > 0 ? 0.045 * X : 0.085 * X) - Math.min(1.44, over * over) * 1.7 * Math.pow(s / L, 1.5); return out;
-  }
-  point(s, tip, out, wave) {
-    this.air(s, tip, out); if (this.v >= 0) out.lerp(laid(s / this.out, tip, this.end, 0.5, 0, b, wave), smoothstep(0, 1, clamp(this.v)));
-    if (this.mix < 1) out.lerp(c.copy(tip).lerp(this.from, s / this.out), 1 - smoothstep(0, 1, this.mix)); return out;
-  }
+  // punto della coda a s metri dalla punta
+  point(s, out) { const x = clamp(s / this.len) * (N - 1), i = Math.min(N - 2, Math.floor(x)); return out.copy(this.p[i]).lerp(this.p[i + 1], x - i); }
 }
 // La coda posata: scende dalla punta e poi galleggia fino alla mosca. f: 0 punta, 1 mosca; slack: quanto è lenta; bow: pancia fatta dalla corrente
 export function laid(f, tip, end, slack, bow, out, wave = 0) {

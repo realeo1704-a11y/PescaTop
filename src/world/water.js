@@ -22,8 +22,9 @@ export function normalTexture() {
 }
 
 export const MAX_RIPPLES = 10;
+// Mai pow() con una base che può scendere sotto zero: su molte schede (Quest compreso) il risultato non è un numero e rompe l'acqua
 export const RIPPLE_GLSL = `uniform vec4 uRipples[${MAX_RIPPLES}];
-vec3 ripples(vec2 p, float t){ vec3 o=vec3(0.); for(int i=0;i<${MAX_RIPPLES};i++){ vec4 r=uRipples[i]; float age=t-r.z; if(age<0.||age>5.) continue; vec2 q=p-r.xy; float d=length(q), front=age*1.15; float env=exp(-pow((d-front*.72)/(.16+age*.36),2.))*exp(-age*.95)*smoothstep(0.,.08,age); o.xy+=(q/max(d,.02))*cos((d-front)*17.)*env*r.w*.42; o.z+=exp(-pow((d-front*.55)/(.05+age*.08),2.))*exp(-age*3.2)*r.w*.5; } return o; }`;
+vec3 ripples(vec2 p, float t){ vec3 o=vec3(0.); for(int i=0;i<${MAX_RIPPLES};i++){ vec4 r=uRipples[i]; float age=t-r.z; if(age<0.||age>5.) continue; vec2 q=p-r.xy; float d=length(q), front=age*1.15, a=(d-front*.72)/(.16+age*.36), b=(d-front*.55)/(.05+age*.08); float env=exp(-a*a)*exp(-age*.95)*smoothstep(0.,.08,age); o.xy+=(q/max(d,.02))*cos((d-front)*17.)*env*r.w*.42; o.z+=exp(-b*b)*exp(-age*3.2)*r.w*.5; } return o; }`;
 
 export class Water {
   constructor() {
@@ -45,10 +46,10 @@ export class Water {
           float calm=texture2D(tNormal,p*.0045+vec2(.0012,.0007)*t).z, breeze=smoothstep(.40,.66,calm), far=1./(1.+dist*.014), fl=min(1.,length(uFlow)*1.3);
           vec2 g=(n1*(.045+.05*fl)+n2*(.050+.055*fl)*(.45+.55*breeze)+n3*(.038+.03*fl)*(.3+.7*breeze))*mix(.5,1.,far)*(1.+uAir.w*.5); g+=vG*mix(.4,1.,far);
           vec3 rp=ripples(p,t); g+=rp.xy; float foam=rp.z;
-          if(uAir.w>.01 && dist<26.){ for(int k=0;k<3;k++){ float S=1.5+float(k)*.9; vec2 c=p*S+float(k)*7.3, id=floor(c); float o=h1(id+float(k)*3.), tt=fract(t*1.25+o); vec2 r=fract(c)-vec2(h1(id+2.),h1(id+5.))*.5-.25; float d=length(r), w=exp(-pow((d-tt*.42)*15.,2.))*(1.-tt); g+=r/max(d,.03)*w*uAir.w*.55*(1.-dist/26.); } }
+          if(uAir.w>.01 && dist<26.){ for(int k=0;k<3;k++){ float S=1.5+float(k)*.9; vec2 c=p*S+float(k)*7.3, id=floor(c); float o=h1(id+float(k)*3.), tt=fract(t*1.25+o); vec2 r=fract(c)-vec2(h1(id+2.),h1(id+5.))*.5-.25; float d=length(r), e=(d-tt*.42)*15., w=exp(-e*e)*(1.-tt); g+=r/max(d,.03)*w*uAir.w*.55*(1.-dist/26.); } }
           vec3 N=normalize(vec3(-g.x,1.,-g.y)); vec3 R=reflect(V,N); R.y=abs(R.y)+.004; R=normalize(R);
           vec3 o=vP-uProbe, Rc=R; float b=dot(o,R), oo=dot(o,o), rad=${f(W.rad)}; for(int i=0;i<3;i++){ float h=b*b-oo+rad*rad; Rc=h>0.?o+R*max(-b+sqrt(h),.1):o+R*20.; rad=mix(rad,texture2D(tShore,vec2(atan(Rc.x,-Rc.z)/6.2831853+.5,.5)).r*1000.,i==0?1.:.6); }
-          vec3 refl=min(textureCube(tEnv,Rc).rgb,vec3(14.)); float ct=max(dot(-V,N),0.), F=.022+.978*pow(1.-ct,5.); 
+          vec3 refl=min(textureCube(tEnv,Rc).rgb,vec3(14.)); float ct=max(dot(-V,N),0.), F=.022+.978*pow(max(1.-ct,0.),5.); 
           vec2 muv=(p-uArea.xy)/uArea.z; vec4 m=vec4(0.,0.,0.,1.); float inA=step(0.,muv.x)*step(muv.x,1.)*step(0.,muv.y)*step(muv.y,1.); if(inA>.5) m=texture2D(tMap,vec2(muv.x,1.-muv.y)); float sd=m.a, depth=sd*sd*14.;
           // fondale rifratto, assorbito dall'acqua
           vec3 I=refract(V,N,.752); vec2 hit=p+I.xz/max(-I.y,.25)*min(depth,3.5); vec2 mu2=(hit-uArea.xy)/uArea.z; vec4 m2=inA>.5?texture2D(tMap,vec2(mu2.x,1.-mu2.y)):m; float dep=m2.a*m2.a*14., path=dep/max(-I.y,.35)+dep*.8; vec3 T=exp(-uAbs*path);
@@ -63,7 +64,7 @@ export class Water {
           // schiuma a pizzo, leggera dove l'onda sale sulla sabbia
           float edge=smoothstep(.10,.0,sd+n2.x*.02); foam=clamp(foam+edge*.16*smoothstep(.45,.6,s3.z),0.,.94);
           { float s4=texture2D(tNormal,q*.83+vec2(-.017,.023)*t).z, near=smoothstep(34.,6.,dist), hole=mix(s3.z,s3.z*.5+s4*.5,near); float lace=smoothstep(.40,.66,hole+foam*.10); foam*=mix(.22,1.,lace)*mix(.34,1.,smoothstep(.004,.050,sd)); } col=mix(col,(uSunCol*.17+vec3(.42,.46,.50)*uLight),foam);
-          col=airFog(col,vP-cameraPosition,cameraPosition.y); gl_FragColor=vec4(col,1.);
+          col=airFog(col,vP-cameraPosition,cameraPosition.y); if(!(dot(abs(col),vec3(1.))<4096.)) col=uDeep*uLight; gl_FragColor=vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` });

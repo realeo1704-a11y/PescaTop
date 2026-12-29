@@ -54,6 +54,8 @@ export function installAtmosphere() {
       { vec3 wp = vFogW + cameraPosition - uUwOff; float dp = max(-wp.y, 0.); gl_FragColor.rgb *= uUw.x*exp(-dp*vec3(.13,.05,.045))*(.58 + uUw.y*caustic(wp)*1.25*exp(-dp*.07)); gl_FragColor.rgb = waterFog(gl_FragColor.rgb, vFogW, length(vFogW)); }
     #endif
   #endif`;
+  // rete di sicurezza: un colore non valido o fuori scala non deve entrare nei riflessi, da lì si spargerebbe ovunque
+  C.opaque_fragment += '\n  { vec3 q = gl_FragColor.rgb; gl_FragColor.rgb = vec3(q.r >= 0. ? min(q.r, 64.) : 0., q.g >= 0. ? min(q.g, 64.) : 0., q.b >= 0. ? min(q.b, 64.) : 0.); }';
   C.fog_fragment = '';
   THREE.Material.prototype.onBeforeCompile = function (s) { Object.assign(s.uniforms, ATM); };
 }
@@ -77,7 +79,7 @@ export class Sky {
         float m=max(dot(d,uSunD),0.); vec2 pl=d.xz/(d.y+.14);
         if(uNight<.5){ c=untone(textureLod(tPhoto, vec2(fract(vUv.x+uRot), vUv.y), 0.).rgb)*uGain; float lm=dot(c,vec3(.25,.6,.15)); c=max(mix(vec3(lm),c,mix(uTint.w,1.,smoothstep(.6,1.5,lm))),0.)*mix(uTint.rgb,vec3(1.),smoothstep(.9,2.5,lm)); }
         else { float t=pow(clamp(d.y,0.,1.),.55); c=mix(vec3(.052,.080,.135),vec3(.0065,.011,.030),t);
-          vec3 q=normalize(vec3(.35,.45,-.6)); float band=exp(-pow(dot(d,q)*3.1,2.)); float mw=fbm(pl*2.2+4.)*.7+fbm(pl*6.)*.5; c+=band*mw*mw*vec3(.050,.052,.072)*smoothstep(.02,.35,d.y);
+          vec3 q=normalize(vec3(.35,.45,-.6)); float bd=dot(d,q)*3.1, band=exp(-bd*bd); float mw=fbm(pl*2.2+4.)*.7+fbm(pl*6.)*.5; c+=band*mw*mw*vec3(.050,.052,.072)*smoothstep(.02,.35,d.y);
           for(int k=0;k<2;k++){ float S=k==0?150.:320.; vec2 g=vec2(az*cos(el)*S/2.,el*S/2.); vec2 id=floor(g); float r=h21(id+float(k)*17.); vec2 o=vec2(h21(id+3.1),h21(id+7.7))*.6+.2; float s=smoothstep(k==0?.17:.22,.0,length(fract(g)-o)); float b=pow(max(0.,r-(k==0?.95:.92))/(k==0?.05:.08),3.)*(k==0?3.2:.9); c+=s*b*mix(vec3(1.,.82,.62),vec3(.72,.84,1.2),h21(id+9.))*smoothstep(.0,.25,d.y)*(1.+band*1.5); }
           c+=vec3(.42,.52,.72)*(pow(m,900.)*.9+pow(m,60.)*.12+pow(m,6.)*.035); float disc=smoothstep(.99985,.99990,m); float cr=fbm((d.xy-uSunD.xy)*160.); c=mix(c,vec3(3.1,3.2,3.1)*(.55+.6*cr),disc);
           float cl=smoothstep(.52,.80,fbm(pl*.8+2.))*smoothstep(.02,.2,d.y); c=mix(c,vec3(.035,.046,.070)*(1.+5.*pow(m,8.)),cl*.65); }

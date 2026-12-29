@@ -57,7 +57,10 @@ export class Sound {
     const p = d.pan || 0, r = this.r, S = Math.min(1.4, d.size ?? 0.5), far = d.far ?? 0.7;
     switch (name) {
       case 'bail': this.noise(t, { dur: 0.03, f0: 3200, q: 3, g: 0.12 }); this.tone(t, { f0: 1500, dur: 0.03, g: 0.05, type: 'square' }); break;
-      case 'cast': this.noise(t, { dur: 0.34, f0: 500, f1: 2600, q: 1.3, g: 0.34, a: 0.05 }); this.noise(t + 0.08, { dur: 1.1, f0: 5200, f1: 2400, q: 5, g: 0.045, a: 0.1, curve: 2 }); break;
+      case 'cast': if (d.fly) break; this.noise(t, { dur: 0.34, f0: 500, f1: 2600, q: 1.3, g: 0.34, a: 0.05 }); this.noise(t + 0.08, { dur: 1.1, f0: 5200, f1: 2400, q: 5, g: 0.045, a: 0.1, curve: 2 }); break;
+      case 'swish': this.noise(t, { dur: d.fwd ? 0.26 : 0.30, f0: d.fwd ? 700 : 520, f1: d.fwd ? 2900 : 2100, q: 1.6, g: d.good ? 0.20 : 0.10, a: 0.05, pan: d.fwd ? 0.05 : 0.25 }); this.noise(t + 0.12, { dur: 0.55, f0: 4200, f1: 1800, q: 4, g: 0.022, a: 0.12, curve: 2 }); break;
+      case 'strip': this.noise(t, { dur: 0.16, f0: 1500, f1: 2600, q: 2.2, g: 0.06, a: 0.03, pan: -0.2 }); break;
+      case 'lift': this.noise(t, { dur: 0.35, f0: 1200, f1: 3000, q: 0.8, g: 0.12, a: 0.05, pan: p, wet: 0.2 }); break;
       case 'plop': this.tone(t, { f0: 760, f1: 170, dur: 0.13, g: 0.26 * far, pan: p, wet: 0.35 }); this.noise(t, { dur: 0.2, f0: 1700, f1: 500, q: 0.8, g: 0.16 * far, pan: p, wet: 0.3 }); this.tone(t + 0.09, { f0: 420, f1: 900, dur: 0.07, g: 0.07 * far, pan: p }); break;
       case 'pop': this.tone(t, { f0: 170, f1: 620, dur: 0.09, g: 0.30, pan: p, wet: 0.3 }); this.noise(t + 0.02, { dur: 0.16, f0: 1500, f1: 600, q: 0.7, g: 0.16, pan: p, wet: 0.3 }); break;
       case 'nibble': this.tone(t, { f0: 520, f1: 880, dur: 0.06, g: 0.12, pan: p }); this.pluck(t, 81, 0.07, p, this.sfx, 0.4); break;
@@ -67,6 +70,7 @@ export class Sound {
       case 'drag': this.noise(t, { dur: 0.012, f0: 5200, q: 5, g: 0.11, a: 0.001 }); this.tone(t, { f0: 2300, dur: 0.012, g: 0.03, type: 'square', a: 0.001 }); break;
       case 'run': this.noise(t, { dur: 0.5, f0: 380, f1: 900, q: 1, g: 0.16, a: 0.08, pan: p, wet: 0.2 }); break;
       case 'splash': this.noise(t, { dur: 0.28 + S * 0.5, f0: 2600, f1: 480, q: 0.5, g: 0.16 + S * 0.24, a: 0.008, pan: p, wet: 0.35 }); this.tone(t, { f0: 210, f1: 70, dur: 0.18 + S * 0.1, g: 0.10 + S * 0.2, pan: p }); for (let i = 0; i < 3 + S * 9; i++) this.tone(t + 0.1 + r() * (0.3 + S * 0.55), { f0: 700 + r() * 1300, f1: 1300 + r() * 1100, dur: 0.035, g: 0.02 + r() * 0.03, pan: p + r() * 0.3 - 0.15 }); break;
+      case 'rise': this.noise(t, { dur: 0.14 + S * 0.35, f0: 1900, f1: 600, q: 0.6, g: (0.05 + S * 0.16) * far, a: 0.012, pan: p, wet: 0.5 }); this.tone(t, { f0: 520, f1: 210, dur: 0.12, g: (0.03 + S * 0.08) * far, pan: p, wet: 0.4 }); break;
       case 'snap': this.noise(t, { dur: 0.06, f0: 4200, q: 0.8, g: 0.5, a: 0.001, wet: 0.6 }); this.tone(t, { f0: 1900, f1: 300, dur: 0.35, g: 0.2, type: 'triangle', wet: 0.5 }); [66, 62, 57].forEach((n, i) => this.pluck(t + 0.25 + i * 0.16, n, 0.13, 0, this.sfx)); break;
       case 'unhook': case 'missed': case 'early': [69, 66, 62].forEach((n, i) => this.pluck(t + i * 0.13, n, 0.12, 0, this.sfx, 0.8)); break;
       case 'landed': [62, 66, 69, 74, 78, 81, 86].forEach((n, i) => this.pluck(t + 0.15 + i * 0.085, n, 0.17, -0.3 + i * 0.1, this.sfx, 1.4)); [50, 57, 62].forEach((n) => this.pluck(t + 0.8, n, 0.15, 0, this.sfx, 2.6)); break;

@@ -14,6 +14,7 @@ export const MISSIONS = [
   M('arcobaleno', 'Pesca 5 specie della barriera', 5, (e, s) => e.spot === 'laguna' && fresh(e, s), 150), M('vichingo', 'Pesca 5 specie del fiordo', 5, (e, s) => e.spot === 'fiordo' && fresh(e, s), 150), M('minuscolo', 'Prendi un pesce sotto i 100 grammi', 1, (e) => e.f.weight < 0.1, 60),
   M('alba', 'Pesca 3 pesci all\'alba', 3, (e) => e.time === 'alba', 60), M('gufo', 'Pesca 5 pesci di notte', 5, (e) => e.time === 'notte', 120), M('dispensa', 'Metti 6 pesci nella cassetta', 6, (e) => e.fate === 'keep', 60),
   M('cuore', 'Libera un pesce oltre i 10 kg', 1, (e) => e.fate === 'release' && e.f.weight >= 10, 180), M('venti', 'Scopri 20 specie', 20, fresh, 200), M('acrobati', 'Cattura 3 pesci da tre stelle', 3, (e) => e.f.stars === 3, 220),
+  M('esploratore', 'Trova pesci in 5 tipi di posto', 5, (e) => e.newPlace, 100), M('volteggio', 'Un pesce a mosca oltre gli 11 metri', 1, (e) => e.tech === 'mosca' && e.dist >= 11, 90), M('primato', 'Batti 3 volte il record assoluto', 3, (e) => e.f.top?.abs, 160),
   M('mostro', 'Cattura un pesce oltre i 30 kg', 1, (e) => e.f.weight >= 30, 260), M('leggenda', 'Trova la Carpa Dorata', 1, (e) => e.f.id === 'dorata', 500), M('quaranta', 'Scopri 40 specie', 40, fresh, 400),
   M('mito', 'Cattura 3 leggende diverse', 3, (e, s) => LEGENDS.includes(e.f.id) && fresh(e, s), 800), M('tutte', 'Scopri tutte le specie', 81, fresh, 2000),
 ];

@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { Glass, FONT, INK, DIM, YELLOW, star, rr } from './glass.js';
 import { Spring, clamp } from '../core/noise.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PLANE = new THREE.PlaneGeometry(1, 1), COLS = 5, ROWS = 2;
-export const D = 0.0305; // diametro di un'icona, in metri
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PLANE = new THREE.PlaneGeometry(1, 1), COLS = 5, ROWS = 3;
+export const D = 0.0300; // diametro di un'icona, in metri
 // id, nome, figura nel foglio, tinte dello sfondo, quanto è grande la figura
 export const APPS = [
-  ['luoghi', 'Luoghi', 0, ['#dff3ff', '#7cc4e8'], 0.66], ['bestiario', 'Bestiario', 4, ['#5fd0ff', '#0a62e8'], 0.84], ['esche', 'Esche', 2, ['#4fe3cf', '#0b8f9a'], 0.92],
-  ['tecnica', 'Tecnica', 1, ['#ffb45e', '#f2542d'], 0.80], ['canne', 'Canne', 3, ['#c4ccff', '#6a6df0'], 0.76],
+  ['luoghi', 'Luoghi', 0, ['#dff3ff', '#7cc4e8'], 0.66], ['mappa', 'Mappa', 10, ['#8df0c0', '#0f9a6c'], 0.80], ['bestiario', 'Bestiario', 4, ['#5fd0ff', '#0a62e8'], 0.84],
+  ['esche', 'Esche', 2, ['#4fe3cf', '#0b8f9a'], 0.92], ['tecnica', 'Tecnica', 1, ['#ffb45e', '#f2542d'], 0.80], ['canne', 'Canne', 3, ['#c4ccff', '#6a6df0'], 0.76], ['record', 'Record', 11, ['#ff9ac0', '#d8246a'], 0.76],
   ['cielo', 'Meteo', 6, ['#8fd0ff', '#2a78e4'], 0.78], ['missioni', 'Missioni', 5, ['#c58bff', '#6128d0'], 0.70], ['opzioni', 'Opzioni', 7, ['#c3c9d1', '#6b727c'], 0.72],
 ];
-const SLOT = [[-1, 1], [0, 1], [1, 1], [-0.5, 0], [0.5, 0], [-1, -1], [0, -1], [1, -1]], DX = 0.0375, DY = 0.0415; // tre, due, tre: a nido d'ape
+const SLOT = [[-1, 1], [0, 1], [1, 1], [-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0], [-1, -1], [0, -1], [1, -1]], DX = 0.0352, DY = 0.0410; // tre, quattro, tre: a nido d'ape
 const DISC = `varying vec2 vU; uniform sampler2D tBg,tFg; uniform vec4 uCell; uniform float uA,uHov,uPress,uS; uniform vec2 uTip;
 void main(){ vec2 p=vU*2.-1.; float r=length(p), aa=fwidth(r)*1.3, m=1.-smoothstep(1.-aa,1.,r); if(m*uA<.004) discard; vec3 c=texture2D(tBg,vU).rgb;
   vec2 f=(vU-.5)/uS+.5+vec2(-.012,.050)*(1.+uHov*1.5); float in1=step(0.,f.x)*step(f.x,1.)*step(0.,f.y)*step(f.y,1.); c*=1.-.46*in1*texture2D(tFg,uCell.xy+clamp(f,.04,.96)*uCell.zw,3.6).a;
@@ -22,7 +22,7 @@ const BLUR = 'varying vec2 vU; uniform float uA; void main(){ float r=length(vU*
 const VS = 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const mat = (u, f) => new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS, fragmentShader: f });
 let sheet = null; // foglio delle figure
-export async function loadIcons() { const i = await new Promise((r) => { const q = new Image(); q.onload = () => r(q); q.onerror = () => r(null); q.src = 'assets/ui/icone.webp'; }); if (!i) return; const c = document.createElement('canvas'); c.width = 1600; c.height = 640; c.getContext('2d').drawImage(i, 0, 0); sheet ||= new THREE.CanvasTexture(c); sheet.image = c; sheet.colorSpace = THREE.NoColorSpace; sheet.premultiplyAlpha = true; sheet.anisotropy = 8; sheet.needsUpdate = true; return sheet; }
+export async function loadIcons() { const i = await new Promise((r) => { const q = new Image(); q.onload = () => r(q); q.onerror = () => r(null); q.src = 'assets/ui/icone.webp'; }); if (!i) return; const c = document.createElement('canvas'); c.width = 1600; c.height = 960; c.getContext('2d').drawImage(i, 0, 0); sheet ||= new THREE.CanvasTexture(c); sheet.image = c; sheet.colorSpace = THREE.NoColorSpace; sheet.premultiplyAlpha = true; sheet.anisotropy = 8; sheet.needsUpdate = true; return sheet; }
 const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; return t; };
 
 export class AppIcon {
@@ -51,6 +51,6 @@ export class Home {
   paint(L, pts) { const g = this.info; g.flip((c) => { const W = g.W, H = g.H, y = H / 2, r = 40; c.textBaseline = 'middle'; c.lineWidth = 9; c.strokeStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(74, y, r - 6, 0, 6.3); c.stroke(); c.strokeStyle = '#fff'; c.lineCap = 'round'; c.beginPath(); c.arc(74, y, r - 6, -1.571, -1.571 + 6.283 * Math.max(0.03, L.k)); c.stroke(); c.textAlign = 'center'; c.fillStyle = INK; c.font = `700 36px ${FONT}`; c.fillText(L.l, 74, y + 2); c.textAlign = 'left'; c.font = `600 38px ${FONT}`; c.fillText(L.name, 130, y + 2); c.textAlign = 'right'; const t = pts.toLocaleString('it-IT'); c.fillText(t, W - 44, y + 2); star(c, W - 44 - c.measureText(t).width - 30, y - 1, 17, YELLOW); }, [0, 0], 0.01); }
   // p: dito nel piano delle icone (metri), z: distanza
   hit(p) { let b = -1, m = D * 0.62; this.icons.forEach((q, i) => { const d = Math.hypot(p.x - q.at.x, p.y - q.at.y); if (d < m) { m = d; b = i; } }); return b; }
-  update(dt, on, hot, p) { this.icons.forEach((q, i) => q.update(dt, { x: q.at.x, y: q.at.y, on, wait: Math.hypot(q.at.x, q.at.y) * 2.6, hot: i === hot, tip: p && i === hot ? { x: p.x - q.at.x, y: p.y - q.at.y } : null, gone: this.pick === q.id ? 'scelta' : 'altre' })); this.info.fade(on && this.icons[7].a > 0.5 ? 1 : 0, dt, on ? 0.12 : 0.05); this.group.visible = on || this.icons.some((q) => q.a > 0); }
+  update(dt, on, hot, p) { this.icons.forEach((q, i) => q.update(dt, { x: q.at.x, y: q.at.y, on, wait: Math.hypot(q.at.x, q.at.y) * 2.6, hot: i === hot, tip: p && i === hot ? { x: p.x - q.at.x, y: p.y - q.at.y } : null, gone: this.pick === q.id ? 'scelta' : 'altre' })); this.info.fade(on && this.icons[this.icons.length - 1].a > 0.5 ? 1 : 0, dt, on ? 0.12 : 0.05); this.group.visible = on || this.icons.some((q) => q.a > 0); }
   get ready() { return Math.min(...this.icons.map((q) => q.a)); }
 }

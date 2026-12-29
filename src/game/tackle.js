@@ -6,9 +6,22 @@ export const TECH = {
   superficie: { name: 'A galla', desc: 'Colpetti di canna: l\'esca schizza e il pesce esplode.', hint: 'Dai colpetti con la canna, poi fermati un attimo', col: '#7fe0b4' },
   jigging: { name: 'Jigging', desc: 'Alza e abbassa la canna: il jig danza sul fondo.', hint: 'Alza e abbassa la canna con ritmo', col: '#8fb8ff' },
   fondo: { name: 'Fondo', desc: 'Piombo sul fondale per i pesci più grossi.', hint: 'Lasciala sul fondo e guarda chi arriva', col: '#e0a878' },
-  mosca: { name: 'Mosca', desc: 'Un insetto finto alla deriva, leggerissimo.', hint: 'Lasciala scendere con la corrente', col: '#d9a4f0' },
+  mosca: { name: 'Mosca', desc: 'La coda volteggia in aria e posa un insetto finto.', hint: 'Lasciala scendere con la corrente', col: '#d9a4f0' },
 };
 export const TECH_IDS = Object.keys(TECH);
+// La canna giusta per ogni tecnica. len: metri dalla mano alla punta – butt: manico dietro la mano – fore: dove finisce l'impugnatura
+// r: raggio del fusto [base, punta] – bend: prontezza della punta – max: piega massima (m) – reel: tipo di mulinello, size: quanto è grande
+const K = (name, note, o) => ({ name, note, cast: 1, turn: 1, butt: 0.30, fore: 0.262, r: [0.0068, 0.0013], bend: 25, max: 1.25, guides: 8, ring: 1, reel: 'fisso', size: 1, ...o });
+export const KINDS = {
+  galleggiante: K('Canna bolognese', 'Lunga e sottile: accompagna il galleggiante.', { len: 2.75, butt: 0.42, r: [0.0072, 0.0010], bend: 20, max: 1.55, guides: 10, ring: 0.9, size: 0.90, cast: 0.96 }),
+  spinning: K('Canna da spinning', 'Scattante: lancia e fa nuotare gli artificiali.', { len: 2.15 }),
+  superficie: K('Canna da popping', 'Potente: ogni colpetto fa schizzare l\'esca.', { len: 2.05, butt: 0.40, fore: 0.31, r: [0.0084, 0.0018], bend: 28, max: 1.1, guides: 7, ring: 1.2, size: 1.22, foam: 1, cast: 1.04 }),
+  jigging: K('Canna da jigging', 'Corta e robusta, col mulinello a tamburo.', { len: 1.6, butt: 0.40, fore: 0.35, r: [0.0092, 0.0024], bend: 31, max: 0.92, guides: 7, ring: 0.8, reel: 'rotante', foam: 1, cast: 0.86 }),
+  fondo: K('Canna da fondo', 'Lunga e spessa: lancia il piombo e regge i giganti.', { len: 2.85, butt: 0.55, fore: 0.30, r: [0.0102, 0.0022], bend: 23, max: 1.4, guides: 6, ring: 1.45, size: 1.34, foam: 1, cast: 1.16 }),
+  mosca: K('Canna da mosca', 'Leggerissima: si lancia volteggiando la coda.', { len: 2.5, butt: 0.172, fore: 0.128, r: [0.0050, 0.0008], bend: 17, max: 1.6, guides: 11, ring: 0.52, reel: 'mosca' }),
+};
+// Perno e raggio della manovella rispetto alla mano
+for (const k of Object.values(KINDS)) k.c = k.reel === 'mosca' ? { x: -0.034, y: -0.066, z: 0.112, r: 0.030 } : k.reel === 'rotante' ? { x: -0.070, y: -0.062, z: -0.085, r: 0.050 } : { x: -0.072 * k.size, y: -0.0145 - 0.0905 * k.size, z: -0.1, r: 0.058 * k.size };
 const E = (name, tech, tag, note, o = {}) => ({ name, tech, tag, note, q: 1, sink: 0.5, vel: null, deep: 1.6, ...o });
 const spin = (lo, hi, sink, run, o) => ({ vel: [lo, hi], sink, run, ...o });
 export const BAITS = {
@@ -23,7 +36,7 @@ export const BAITS = {
   lombrico: E('Lombricone', 'fondo', 'W', 'Barbi e anguille non resistono.', { sink: 1.2 }), arenicola: E('Arenicola', 'fondo', 'W', 'Il verme della sabbia, per il mare.', { sink: 1.2 }), boilie: E('Boilie', 'fondo', 'P', 'La pallina preferita dalle carpe.', { sink: 1.3 }), fragola: E('Boilie alla fragola', 'fondo', 'P', 'Rosa, dolce e profumata.', { sink: 1.3 }), pellet: E('Pellet', 'fondo', 'P', 'Per storioni, siluri e carpe.', { sink: 1.3, q: 0.95 }),
   sardina: E('Sardina', 'fondo', 'F', 'Per cernie, dentici e siluri.', { sink: 1.2 }), calamaro: E('Calamaro', 'fondo', 'F', 'I grandi del mare lo cercano.', { sink: 1.2 }), granchio: E('Granchio', 'fondo', 'C', 'Duro da masticare: solo per mandibole forti.', { sink: 1.3 }), miele: E('Boilie al miele', 'fondo', 'P', 'Qualcosa di dorato la cerca…', { sink: 1.3, q: 1.05, lock: 1 }),
   mosca: E('Mosca secca', 'mosca', 'S', 'Galleggia: guarda il pesce salire.', { sink: 0, deep: 0.02 }), effimera: E('Effimera', 'mosca', 'S', 'Ali alte e trasparenti.', { sink: 0, deep: 0.02, q: 1.04 }), sedge: E('Sedge', 'mosca', 'S', 'Una piccola tenda che scivola.', { sink: 0, deep: 0.02 }), formica: E('Formica', 'mosca', 'S', 'Cade dai rami nei giorni caldi.', { sink: 0, deep: 0.02, q: 0.96 }),
-  ninfa: E('Ninfa', 'mosca', 'N', 'Deriva sotto il pelo dell\'acqua.', { sink: 0.2, deep: 0.7 }), chironomo: E('Chironomo', 'mosca', 'N', 'Minuscolo, per i coregoni.', { sink: 0.2, deep: 1.4 }), streamer: E('Streamer', 'mosca', 'Z', 'Un pesciolino di piume.', { sink: 0.3, deep: 0.9 }), gamberetto: E('Gamberetto', 'mosca', 'C', 'Per le secche tropicali.', { sink: 0.3, deep: 1.2, q: 0.95 }), reale: E('Mosca reale', 'mosca', 'S', 'La regina del torrente.', { sink: 0, deep: 0.02, q: 1.15, lock: 1 }),
+  ninfa: E('Ninfa', 'mosca', 'N', 'Deriva sotto il pelo dell\'acqua.', { sink: 0.2, deep: 0.7 }), chironomo: E('Chironomo', 'mosca', 'N', 'Minuscolo, per i coregoni.', { sink: 0.2, deep: 1.4 }), streamer: E('Streamer', 'mosca', 'Z', 'Un pesciolino di piume: tira la coda a scatti.', { sink: 0.3, deep: 0.9, strip: 1 }), gamberetto: E('Gamberetto', 'mosca', 'C', 'Per le secche tropicali: muovilo a piccoli strappi.', { sink: 0.3, deep: 1.2, q: 0.95, strip: 1 }), reale: E('Mosca reale', 'mosca', 'S', 'La regina del torrente.', { sink: 0, deep: 0.02, q: 1.15, lock: 1 }),
 };
 export const BAIT_IDS = Object.keys(BAITS); for (const t of TECH_IDS) TECH[t].baits = BAIT_IDS.filter((b) => BAITS[b].tech === t);
 // Quanto una specie gradisce un'esca (0 = la ignora, oltre 1 = ne va matta)

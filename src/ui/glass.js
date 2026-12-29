@@ -23,7 +23,7 @@ void main(){
   vec3 c=frost(); float gy=clamp((p.y-bx.y+bx.w)/(2.*bx.w),0.,1.); c+=.055*(1.-gy)-.035*gy; c=mix(c,uTint.rgb,uTint.a);
   vec2 q=p-uTip.xy; float tg=uTip.z*exp(-dot(q,q)/30000.); c+=tg*.07;
   float h=rr(p-uHot.xy,uHot.zw,uHotR), hi=smoothstep(1.5,-1.5,h);
-  float kb=smoothstep(0.,1.,clamp(uK*1.25-.25*u.y*step(.001,dot(uDir,uDir)),0.,1.)); vec4 A=pg(tA,u+uDir*uK*.07,pow(1.-uK,2.2)), B=pg(tB,u-uDir*(1.-kb)*.07,kb); c=c*(1.-A.a)+A.rgb; c=c*(1.-B.a)+B.rgb;
+  float kb=smoothstep(0.,1.,clamp(uK*1.25-.25*u.y*step(.001,dot(uDir,uDir)),0.,1.)); vec4 A=pg(tA,u+uDir*uK*.07,pow(max(1.-uK,0.),2.2)), B=pg(tB,u-uDir*(1.-kb)*.07,kb); c=c*(1.-A.a)+A.rgb; c=c*(1.-B.a)+B.rgb;
   c+=hi*uHotK*(.055+.17*exp(-dot(q,q)/22000.)*min(1.,uTip.z*1.4)); if(uRip.z<1.) c+=hi*(1.-uRip.z)*(1.-uRip.z)*.20;
   if(uBarK>.01){ if(uB1.z>0.){ float s=rr(p-uB1.xy,uB1.zw,99.), x=(p.x-uB1.x+uB1.z)/(2.*uB1.z); c=mix(c,vec3(0.),smoothstep(1.,-1.,s)*.26*uBarK); float f=rr(p-vec2(uB1.x-uB1.z*(1.-uV1),uB1.y),vec2(max(uB1.z*uV1,uB1.w*.98),uB1.w),99.); vec3 rc=ramp(uV1); rc+=.16*smoothstep(uB1.w,-uB1.w,p.y-uB1.y); rc*=1.+.16*sin(uT*16.)*smoothstep(.78,.9,uV1); c=mix(c,rc,smoothstep(1.,-1.,f)*uBarK); c=mix(c,vec3(1.),smoothstep(3.,1.6,abs(x-.94)*2.*uB1.z)*smoothstep(uB1.w-5.,uB1.w-8.,abs(p.y-uB1.y))*uBarK*.9); }
     if(uB2.z>0.){ float s=rr(p-uB2.xy,uB2.zw,99.); c=mix(c,vec3(0.),smoothstep(1.,-1.,s)*.24*uBarK); float f=rr(p-vec2(uB2.x-uB2.z*(1.-uV2),uB2.y),vec2(max(uB2.z*uV2,uB2.w),uB2.w),99.); c=mix(c,vec3(1.),smoothstep(1.,-1.,f)*uBarK*.92); } }

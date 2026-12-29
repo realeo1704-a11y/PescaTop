@@ -51,6 +51,8 @@ export class Shoal {
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false;
   }
   load(S) { const c = S.uw.shoal || ['#b8c4a0', '#c8cfb0', '#a8b8a8']; c.forEach((q, i) => this.u.uCol.value[i].set(q)); this.u.uSz.value = S.uw.coral ? 0.10 : S.id === 'fiordo' ? 0.13 : S.id === 'mare' ? 0.11 : 0.075; this.S = S; this.on = false; }
+  // k: quanti pesciolini ci sono (0 = acqua vuota)
+  fill(k) { const g = this.mesh.geometry, n = g.attributes.aS.count; g.instanceCount = Math.round(n * k); this.mesh.visible = g.instanceCount > 0; }
   // il centro del giro insegue l'esca con calma
   update(dt, at, eye) { const c = this.u.uC.value; if (!this.on || c.distanceTo(at) > 9) { c.copy(at); this.on = true; } else c.lerp(at, 1 - Math.exp(-dt / 2.5)); this.u.uEye.value.copy(eye); for (let i = 0; i < GROUPS; i++) { const h = this.S.h(c.x, c.z), y = Math.min(-0.45, Math.max(h + 0.5 + i * 0.3, at.y - 0.5 + i * 0.35)); this.u.uBed.value[i] = y; } }
 }

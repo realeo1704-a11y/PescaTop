@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fmtKg, fmtCm } from '../game/species.js';
 import { damp, clamp, Spring, springTo } from '../core/noise.js';
-import { Glass, FONT, INK, DIM, YELLOW, RED, rr, fit, star } from './glass.js';
+import { Glass, FONT, INK, DIM, DARK, YELLOW, RED, rr, fit, star } from './glass.js';
 import { AppIcon, D } from './home.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -25,10 +25,10 @@ export class Hud extends Glass { // la targhetta si allarga e si stringe da sola
 }
 export class FishCard extends Glass { // scheda della cattura: il peso sale come su una bilancia
   constructor() { super(0.5, 0.40, 1440, { r: 64, order: 21 }); this.sp = new Spring(0.8, 13, 0.8); this.pos = V(); this.vel = V(); }
-  draw(f, rec, points) { this.f = f; this.rec = rec; this.pts = points; this.n = 0; this.last = -1; this.u.uTint.value.set(0.86, 0.60, 0.12, f.species.legend ? 0.45 : 0); this.repaint((c) => this.paint(c, 0)); }
+  draw(f, rec, points, top) { this.f = f; this.rec = rec; this.top = top; this.pts = points; this.n = 0; this.last = -1; this.u.uTint.value.set(0.86, 0.60, 0.12, f.species.legend ? 0.45 : 0); this.repaint((c) => this.paint(c, 0)); }
   paint(c, k) {
     const W = this.W, f = this.f, S = f.species; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = INK; fit(c, S.name, 64, 700, W - 120); c.fillText(S.name, 58, 108); for (let i = 0; i < 3; i++) { const q = clamp(k * 3.4 - i * 0.8), s = q < 1 ? 1.35 * Math.sin(q * 2.2) : 1; star(c, 78 + i * 52, 150, 20, 'rgba(255,255,255,.22)'); if (i < f.stars && q > 0) star(c, 78 + i * 52, 150, 20 * s, YELLOW); }
-    if (this.rec && k > 0.8) { c.globalAlpha = clamp((k - 0.8) * 6); c.font = `600 28px ${FONT}`; const w = c.measureText('Nuovo record').width + 48; c.fillStyle = RED; rr(c, W - 58 - w, 126, w, 50, 25); c.fill(); c.fillStyle = '#fff'; c.fillText('Nuovo record', W - 34 - w, 161); c.globalAlpha = 1; }
+    if (this.rec && k > 0.8) { c.globalAlpha = clamp((k - 0.8) * 6); c.font = `600 28px ${FONT}`; const abs = this.top?.abs, lab = abs ? 'Il più grosso di sempre' : 'Nuovo record', w = c.measureText(lab).width + 48; c.fillStyle = abs ? YELLOW : RED; rr(c, W - 58 - w, 126, w, 50, 25); c.fill(); c.fillStyle = abs ? DARK : '#fff'; c.fillText(lab, W - 34 - w, 161); c.globalAlpha = 1; }
     c.fillStyle = INK; c.font = `700 100px ${FONT}`; c.fillText(fmtKg(f.weight * k), 54, 290); c.textAlign = 'right'; c.font = `600 52px ${FONT}`; c.fillStyle = DIM; c.fillText(fmtCm(f.length * Math.cbrt(Math.max(k, 0.001))), W - 58, 287); c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.20)'; c.fillRect(58, 326, W - 116, 2); c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `500 32px ${FONT}`; let l = '', y = 380; for (const q of S.note.split(' ')) { if (c.measureText(l + q).width > W - 116) { c.fillText(l, 58, y); l = ''; y += 42; } l += q + ' '; } c.fillText(l, 58, y); c.fillStyle = INK; c.font = `600 34px ${FONT}`; c.fillText(`+${this.pts} punti`, 58, y + 70); const pw = c.measureText(`+${this.pts} punti`).width; c.fillStyle = DIM; c.font = `500 28px ${FONT}`; c.fillText('se lo tieni o se lo liberi', 78 + pw, y + 69);
   }
   update(dt, on, p, head) { if (on && this.f) { this.n = Math.min(1, this.n + dt / 1.15); const k = 1 - Math.pow(1 - this.n, 3); if (k !== this.last) { this.last = k; this.repaint((c) => this.paint(c, k)); } } this.fade(on ? 1 : 0, dt, on ? 0.10 : 0.12); this.mesh.scale.setScalar(this.sp.to(on ? 1 : 0.86, dt)); if (p) { if (this.show < 0.05) { this.pos.copy(p); this.vel.set(0, 0, 0); } else springTo(this.pos, this.vel, p, 6, dt); this.mesh.position.copy(this.pos); this.mesh.lookAt(head); } }

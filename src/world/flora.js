@@ -5,7 +5,7 @@ import { paint, place, merge, cyl, instanced } from './geo.js';
 import { patch } from './atmosphere.js';
 import { T, rockMaterial } from './materials.js';
 import { canvasTexture } from './canvas.js';
-import { groundAt } from './spots.js';
+import { roomy, rockList } from './scatter.js';
 
 const KIND = { // foglia, corteccia, tinte
   pino1: ['pine', 'pine', [0.60, 0.62, 0.62]], pino2: ['pine', 'pine', [0.68, 0.66, 0.58]], abete: ['pine', 'pine', [0.46, 0.52, 0.56]], quercia: ['oak', 'oak', [0.66, 0.58, 0.50]], pioppo: ['aspen', 'birch', [0.92, 0.84, 0.80]], frassino: ['ash', 'oak', [0.72, 0.64, 0.58]], cespuglio: ['ash', 'oak', [0.68, 0.62, 0.50]], pioppoV: ['ash', 'birch', [0.98, 0.80, 0.52]], palma: ['palma', 'birch', [0.66, 0.78, 0.42]],
@@ -47,9 +47,9 @@ export class Forest {
   constructor(renderer, spot, ground) {
     atlas ||= bakeImpostors(renderer); this.group = new THREE.Group(); this.list = []; const C = spot.trees, r = makeRng(404), N = makeNoise(12); let guard = 0;
     const add = (x, z, t, h, y) => this.list.push({ x, z, y: (y ?? spot.h(x, z)) - 0.12, t: ORDER.indexOf(t), h: h * (0.8 + r() * 0.45), ry: r() * 6.28, w: 0.9 + r() * 0.3, v: 0.72 + r() * 0.5, g: r() });
-    while (this.list.length < C.n && guard++ < 40000) { const { x, z } = C.at(r), e = spot.e(x, z); if (!C.ok(x, z, e) || N.fbm(x / 30 + 9, z / 30, 3) < -0.24 + r() * 0.14) continue; const y = spot.h(x, z, e); if (y < 0.3 || y > 150 || Math.abs(spot.h(x + 1, z) - spot.h(x - 1, z)) > 3.4) continue; add(x, z, C.mix(e, N.noise(x / 26 + 40, z / 26), r()), C.h[0] + r() * (C.h[1] - C.h[0]), y); }
+    while (this.list.length < C.n && guard++ < 40000) { const { x, z } = C.at(r), e = spot.e(x, z); if (!C.ok(x, z, e) || N.fbm(x / 30 + 9, z / 30, 3) < -0.24 + r() * 0.14) continue; const y = spot.h(x, z, e); if (y < 0.3 || y > 150 || Math.abs(spot.h(x + 1, z) - spot.h(x - 1, z)) > 3.4) continue; const kind = C.mix(e, N.noise(x / 26 + 40, z / 26), r()), high = C.h[0] + r() * (C.h[1] - C.h[0]); if (!roomy(spot, x, z, 0.5, 9, 2.6)) continue; add(x, z, kind, high, y); }
     C.extra().forEach((q) => { if (spot.h(q.x, q.z) > 0.2) add(q.x, q.z, q.t, q.h); });
-    guard = 0; let nb = 0; while (nb < spot.bushes && guard++ < 9000) { const { x, z } = C.at(r), e = spot.e(x, z); if (e > 30 || e < 1.6 || !C.ok(x, z, e + 3)) continue; add(x, z, 'cespuglio', 1.1 + r() * 1.7); nb++; }
+    guard = 0; let nb = 0; while (nb < spot.bushes && guard++ < 9000) { const { x, z } = C.at(r), e = spot.e(x, z); if (e > 30 || e < 1.6 || !C.ok(x, z, e + 3) || !roomy(spot, x, z, 1.0)) continue; add(x, z, 'cespuglio', 1.1 + r() * 1.7); nb++; }
     // lontani: un solo rettangolo per albero, girato verso l'occhio nello shader
     const q = new THREE.PlaneGeometry(1.12, 1.12).translate(0, 0.5, 0), n = this.list.length, off = new Float32Array(n * 4), dat = new Float32Array(n * 4); this.far = new THREE.InstancedBufferGeometry(); this.far.setAttribute('position', q.attributes.position); this.far.setAttribute('normal', q.attributes.normal); this.far.setAttribute('uv', q.attributes.uv); this.far.setIndex(q.index); this.aO = new THREE.InstancedBufferAttribute(off, 4); this.aD = new THREE.InstancedBufferAttribute(dat, 4); this.far.setAttribute('aO', this.aO); this.far.setAttribute('aD', this.aD);
     const m = patch(new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.38, side: THREE.DoubleSide }), 'impostor', (s) => { s.vertexShader = 'attribute vec4 aO,aD; varying vec2 vT; varying float vV; varying float vQ;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec2 dv=normalize(cameraPosition.xz-aO.xz); vec3 rg=vec3(dv.y,0.,-dv.x); vec3 objectNormal=normalize(rg*(uv.x-.5)*1.7+vec3(0.,uv.y*.9-.15,0.)+vec3(dv.x,0.,dv.y)*.75);').replace('#include <begin_vertex>', 'vec3 transformed=aO.xyz+(rg*position.x*aD.y*(aD.z>.5?1.:-1.)+vec3(0.,position.y,0.))*aO.w; vT=(vec2(mod(aD.x,4.),floor(aD.x/4.))+clamp(uv,.004,.996))/vec2(4.,3.); vV=aD.w; vQ=position.y;'); s.fragmentShader = 'varying vec2 vT; varying float vV,vQ;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tx=texture2D(map,vT,-.6); diffuseColor*=vec4(tx.rgb*vV,tx.a);'); });
@@ -84,9 +84,7 @@ export function rockGeo(seed, detail) { const N = makeNoise(seed), g = new THREE
 function mergeVerts(g) { const p = g.attributes.position, map = new Map(), P = [], I = []; for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`; let j = map.get(k); if (j === undefined) { j = P.length / 3; map.set(k, j); P.push(p.getX(i), p.getY(i), p.getZ(i)); } I.push(j); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setIndex(I); return o; }
 
 export function buildRocks(spot) {
-  const r = makeRng(21), C = spot.rocks, grp = new THREE.Group(), L = [[], [], []]; let guard = 0, n = 0; const mat = rockMaterial(C.layer, C.tint, 0.42, 'rock');
-  while (n < C.n && guard++ < 40000) { const near = n < C.n * 0.6, x = spot.start.x + (r() - 0.5) * (near ? 74 : 260), z = spot.start.z + (r() - 0.62) * (near ? 74 : 240), e = spot.e(x, z); const wet = r() < (C.inWater || 0.12); if (wet ? (e > -0.2 || e < -9 || spot.h(x, z, e) < -1.5) : (e < -1.2 || e > 3.4)) continue; if (Math.hypot(x - spot.start.x, z - spot.start.z) < 1.7 || spot.platforms.some((p) => x > p.x0 - 1.0 && x < p.x1 + 1.0 && z > p.z0 - 1.5 && z < p.z1)) continue; if (Math.abs(x - spot.start.x) < 2.6 && z < spot.start.z && z > spot.start.z - 9) continue;
-    const s = (0.14 + Math.pow(r(), 3.2) * 1.15) * (C.big || 1) * (wet ? 1.25 : 1), y = groundAt(spot, x, z) + s * (wet ? 0.35 : 0.14); L[Math.hypot(x - spot.start.x, z - spot.start.z) < 26 ? n % 2 : 2].push({ x, y, z, s, sy: s * (0.75 + r() * 0.5), ry: r() * 6, rx: (r() - 0.5) * 0.5 }); n++; }
+  const C = spot.rocks, grp = new THREE.Group(), L = rockList(spot), mat = rockMaterial(C.layer, C.tint, 0.42, 'rock');
   [rockGeo(3, 5), rockGeo(8, 5), rockGeo(5, 2)].forEach((g, i) => { if (!L[i].length) return; const m = instanced(g, mat, L[i]); m.receiveShadow = m.castShadow = i < 2; grp.add(m); }); return grp;
 }
 

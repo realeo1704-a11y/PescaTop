@@ -1,0 +1,1 @@
+await import('./prova.mjs'); await import('./spia.mjs'); await import('./severa.mjs'); const m = { exports: {} }; process.dlopen(m, process.env.PESCA_NODE); m.exports.xrSize(P.w, P.h); m.exports.xrPoses(P); await import(process.env.PESCA_APP);

@@ -9,6 +9,8 @@ export const ICON = {
   missioni: (c) => { c.moveTo(-26, 42); c.lineTo(-26, -40); c.lineTo(34, -26); c.lineTo(-26, -6); },
   cielo: (c) => { c.arc(-6, -6, 18, 0, 6.3); for (let i = 0; i < 8; i++) { const a = i * 0.785; c.moveTo(-6 + Math.cos(a) * 27, -6 + Math.sin(a) * 27); c.lineTo(-6 + Math.cos(a) * 37, -6 + Math.sin(a) * 37); } },
   opzioni: (c) => { for (const [y, x] of [[-24, 14], [2, -16], [28, 6]]) { c.moveTo(-40, y); c.lineTo(x - 9, y); c.moveTo(x + 9, y); c.lineTo(40, y); c.moveTo(x + 9, y); c.arc(x, y, 9, 0, 6.3); } },
+  tutti: (c) => { c.moveTo(-22, -38); c.lineTo(22, -38); c.lineTo(20, -8); c.bezierCurveTo(18, 14, -18, 14, -20, -8); c.closePath(); c.moveTo(21, -28); c.bezierCurveTo(46, -30, 42, 0, 17, 0); c.moveTo(-21, -28); c.bezierCurveTo(-46, -30, -42, 0, -17, 0); c.moveTo(0, 8); c.lineTo(0, 30); c.moveTo(-18, 38); c.lineTo(18, 38); c.moveTo(-10, 30); c.lineTo(10, 30); },
+  lente: (c) => { c.arc(-8, -8, 25, 0, 6.3); c.moveTo(11, 11); c.lineTo(36, 36); },
   galleggiante: (c) => { c.moveTo(0, -46); c.lineTo(0, -20); c.moveTo(18, 0); c.ellipse(0, 0, 18, 22, 0, 0, 6.3); c.moveTo(-18, 0); c.lineTo(18, 0); c.moveTo(0, 22); c.lineTo(0, 44); },
   spinning: (c) => { c.moveTo(20, -4); c.ellipse(-4, -4, 24, 12, -0.5, 0, 6.3); c.moveTo(16, 10); c.lineTo(34, 24); c.moveTo(40, 24); c.arc(34, 28, 8, -0.5, 3.6); c.moveTo(-26, -16); c.lineTo(-42, -28); },
   superficie: (c) => { wave(c, 26); c.moveTo(-30, 8); c.quadraticCurveTo(-26, -18, 4, -16); c.quadraticCurveTo(26, -14, 34, 6); c.moveTo(-14, -26); c.lineTo(-20, -40); c.moveTo(6, -28); c.lineTo(8, -44); c.moveTo(24, -22); c.lineTo(34, -34); },

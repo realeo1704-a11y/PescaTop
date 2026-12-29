@@ -128,8 +128,8 @@ export function makeFish(id, weight) {
   const s = SPECIES[id], k = (weight - s.w[0]) / (s.w[1] - s.w[0]); return { id, species: s, weight, length: s.len * Math.cbrt(weight), pull: s.pull * (0.72 + 0.5 * k), stamina: s.sta * (0.55 + 0.75 * k), stars: k > 0.72 ? 3 : k > 0.34 ? 2 : 1 };
 }
 // Un pesce plausibile per luogo, ora e meteo. bait: chi ama l'esca in acqua si fa vedere più spesso
-export function drawFish(rand, table, time, rain, bait) {
-  const L = Object.entries(table).map(([id, f]) => [id, f * SPECIES[id].ore[time] * (rain > 0.5 ? SPECIES[id].rain || 0.9 : 1) * (bait ? 0.5 + taste(SPECIES[id], bait) : 1)]); let r = rand() * L.reduce((a, b) => a + b[1], 0), id = L[0][0]; for (const [k, f] of L) { r -= f; if (r <= 0) { id = k; break; } } const [a, b] = SPECIES[id].w; return makeFish(id, a + (b - a) * Math.pow(rand(), 2.1));
+export function drawFish(rand, table, time, rain, bait, fond) { // fond: quanto ogni specie ama il posto
+  const L = Object.entries(table).map(([id, f]) => [id, f * SPECIES[id].ore[time] * (rain > 0.5 ? SPECIES[id].rain || 0.9 : 1) * (bait ? 0.5 + taste(SPECIES[id], bait) : 1) * (fond ? fond(id) : 1)]); let r = rand() * L.reduce((a, b) => a + b[1], 0), id = L[0][0]; for (const [k, f] of L) { r -= f; if (r <= 0) { id = k; break; } } const [a, b] = SPECIES[id].w; return makeFish(id, a + (b - a) * Math.pow(rand(), 2.1));
 }
 export const fmtKg = (w) => (w < 1 ? `${Math.round(w * 1000)} g` : `${w.toFixed(w < 10 ? 2 : 1).replace('.', ',')} kg`);
 export const fmtCm = (l) => `${Math.round(l * 100)} cm`;

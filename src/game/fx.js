@@ -1,6 +1,6 @@
 // Spruzzi: gocce istanziate + nebbiolina.
 import * as THREE from 'three';
-import { rand } from '../core/noise.js';
+import { rand, clamp } from '../core/noise.js';
 
 const N = 320, M = 26, UP = new THREE.Vector3(0, 1, 0), T = new THREE.Vector3();
 export class Fx {
@@ -18,8 +18,14 @@ export class Fx {
     for (let i = 0; i < 1 + size * 5; i++) { const m = this.mist[this.mi]; this.mi = (this.mi + 1) % M; m.s.position.set(pos.x + rand(-0.2, 0.2) * size, 0.12 + rand(0, 0.2) * size, pos.z + rand(-0.2, 0.2) * size); m.v.set(rand(-0.3, 0.3), rand(0.5, 1.4) * size, rand(-0.3, 0.3)); m.life = m.max = rand(0.45, 0.85); m.size = 0.35 + size * 0.75; m.s.visible = true; }
     this.water.ripple(pos.x, pos.z, Math.min(1.6, 0.45 + size)); if (size > 0.5) this.pending = { x: pos.x, z: pos.z, t: 0.28, a: size * 0.7 };
   }
+  // Coriandoli dorati per i record
+  party(pos) {
+    if (!this.paper) { this.paper = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.016, 0.026), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 110); this.paper.frustumCulled = false; this.group.add(this.paper); this.pp = Array.from({ length: 110 }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), a: 0, w: 0, s: 0 })); }
+    const C = ['#ffd34a', '#ffb01e', '#fff0b0', '#ff6a4a', '#4ac8ff', '#ffffff'].map((c) => new THREE.Color(c)); this.pp.forEach((q, i) => { const a = rand(0, 6.283), r = rand(0.3, 1.5); q.p.copy(pos); q.v.set(Math.cos(a) * r, rand(1.6, 3.6), Math.sin(a) * r); q.a = rand(0, 6); q.w = rand(4, 11); q.s = rand(0.7, 1.3); this.paper.setColorAt(i, C[i % C.length]); }); this.paper.instanceColor.needsUpdate = true; this.pt = 0; this.paper.visible = true;
+  }
   drip(pos) { this.drop(pos, new THREE.Vector3(rand(-0.15, 0.15), rand(-0.2, 0.1), rand(-0.15, 0.15)), rand(0.003, 0.007)); }
   update(dt) {
+    if (this.paper?.visible) { this.pt += dt; const o = this.o, k = clamp((4.2 - this.pt) / 0.8); this.pp.forEach((q, i) => { q.v.multiplyScalar(1 - 1.9 * dt); q.v.y -= 2.1 * dt; q.p.addScaledVector(q.v, dt); q.p.x += Math.sin(this.pt * q.w * 0.5 + q.a) * 0.18 * dt; o.position.copy(q.p); o.rotation.set(q.a + this.pt * q.w, q.a * 2 + this.pt * q.w * 0.6, 0); o.scale.setScalar(q.s * k); o.updateMatrix(); this.paper.setMatrixAt(i, o.matrix); }); this.paper.instanceMatrix.needsUpdate = true; o.rotation.set(0, 0, 0); this.paper.visible = this.pt < 4.2; }
     if (this.pending && (this.pending.t -= dt) < 0) { this.water.ripple(this.pending.x, this.pending.z, this.pending.a); this.pending = null; }
     const o = this.o;
     this.d.forEach((d, i) => {

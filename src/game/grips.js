@@ -1,6 +1,5 @@
 // Dove sta il polso quando la mano impugna canna, manovella o pesce.
 import * as THREE from 'three';
-import { ROD } from '../core/config.js';
 
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), V = new THREE.Vector3();
 // Costruisce l'orientamento della mano da: direzione delle dita e dorso.
@@ -21,4 +20,3 @@ export function gripKnob(group, rodView, mirror = 1) {
   const f = new THREE.Vector3(0.50 * mirror, -0.10, -0.86).applyQuaternion(q), b = new THREE.Vector3(-0.35 * mirror, 0.90, -0.25).applyQuaternion(q);
   orient(group, f, b); place(group, k, PINCH);
 }
-export function crankCenter(pos, quat, out) { return out.set(ROD.crankX, ROD.reelY, ROD.reelZ).applyQuaternion(quat).add(pos); }

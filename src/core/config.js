@@ -9,12 +9,7 @@ export const SUN = new THREE.Vector3(
   Math.sin(SUN_AZ) * Math.cos(SUN_EL), Math.sin(SUN_EL), -Math.cos(SUN_AZ) * Math.cos(SUN_EL));
 
 export const ROD = {
-  length: 2.15,          // dalla mano alla punta
-  butt: 0.3,             // manico dietro la mano
-  reelZ: -0.1,           // posizione del mulinello lungo la canna
-  reelY: -0.105,
-  crankX: -0.075,        // la manovella sta a sinistra
-  crankR: 0.058,         // raggio della manovella
+  length: 2.15,          // lunghezza di riferimento, dalla mano alla punta: quella vera dipende dalla canna (KINDS in tackle.js)
   tilt: THREE.MathUtils.degToRad(22), // quanto la canna punta più in alto del controller
 };
 

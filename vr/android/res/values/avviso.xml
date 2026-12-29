@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="avviso_titolo">La Pesca non è partita</string>
+    <string name="avviso_come">Fai una foto a questa schermata e mandamela: qui sotto c\'è scritto il motivo.</string>
+    <string name="riprova">Riprova</string>
+</resources>

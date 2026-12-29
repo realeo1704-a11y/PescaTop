@@ -1,10 +1,10 @@
 # La Pesca
 
-Gioco di pesca in realtà virtuale. Si apre dal browser del visore (Meta Quest, Pico e simili): niente PC, niente installazione. Si gioca a mani nude o con i controller, e anche da telefono e computer con comandi semplificati.
+Gioco di pesca in realtà virtuale. Sul Meta Quest è un'app vera e propria; in alternativa si apre dal browser di un visore qualsiasi, senza installare niente. Si gioca a mani nude o con i controller, e anche da telefono e computer con comandi semplificati.
 
 **Gioca qui: https://realeo1704-a11y.github.io/PescaTop/** — aprilo dal browser del visore e premi «Entra in VR».
 
-Versione 0.4.2: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
+Versione 0.5: 6 luoghi, 6 tecniche ognuna con la sua canna, 48 esche, 7 serie di canne, 81 pesci e 35 missioni.
 
 ## Come si gioca col visore
 
@@ -26,12 +26,24 @@ Con i controller la levetta destra regola l'inclinazione della canna e quella si
 
 Telefono: un pulsante che cambia funzione, «App» per il menù, trascina per guardarti attorno, doppio tocco sul terreno per spostarti. Computer: mouse o Spazio, `M` menù, `T` tieni, `L` libera.
 
-## App Android (APK)
+## App per Meta Quest
+
+`vr/` è l'app nativa per visori: **nessun browser e nessun accesso a Internet**. Il codice del gioco è lo stesso di `src/`, ma gira in un motore JavaScript incorporato che parla direttamente con la scheda grafica (OpenGL ES) e col visore (OpenXR). Si installa da origini sconosciute, con la modalità sviluppatore attiva, e si apre come ogni altra app. Se non parte, mostra una schermata con il motivo.
+
+```
+vr/native/      grafica, visore, suoni e avvio, in C++        vr/js/       il poco di «browser» che serve al gioco
+vr/android/     attività Android e manifesto                  vr/prove/    partite intere su un computer senza visore
+tools/build-vr.sh   costruisce l'APK
+```
+
+Regola per gli shader: mai `pow()` con una base che può essere negativa. Sulle schede dei visori il risultato non è un numero, entra nei riflessi e rompe acqua e luci. `SEVERA=1 vr/prove/linux.sh luoghi "lago mare"` lo controlla.
+
+## App per telefono (APK)
 
 `android/` contiene una piccola app che porta il gioco intero dentro di sé e funziona senza internet: un server interno, raggiungibile solo dal dispositivo, consegna i file.
 
 - **Telefono:** il gioco parte dentro l'app.
-- **Quest:** l'app apre il gioco nel browser del visore, dove si preme «Entra in VR». Va installata come app da origini sconosciute (modalità sviluppatore).
+- **Visori non Meta:** apre il gioco nel browser del visore. Per il Quest c'è l'app nativa qui sopra.
 
 Per costruirla servono gli strumenti ufficiali Android, senza Gradle: vedi l'inizio di `tools/build-apk.sh`. La chiave di firma non è nel repository.
 
@@ -98,4 +110,4 @@ node tools/record-video.mjs video 0 300 prova.mp4
 
 ## Licenze di terzi
 
-Three.js (MIT, `vendor/three/LICENSE`). Per tutto il resto vedi `assets/CREDITI.md`.
+Three.js (MIT, `vendor/three/LICENSE`). Per tutto il resto vedi `assets/CREDITI.md` e, per l'app da visore, `vr/LICENZE.md`.

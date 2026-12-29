@@ -11,7 +11,8 @@
 #ifdef __ANDROID__
 #include <android/log.h>
 #include <jni.h>
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "LaPesca", __VA_ARGS__)
+void logLine(const char *, ...) __attribute__((format(printf, 1, 2)));
+#define LOG(...) logLine(__VA_ARGS__)
 struct AndroidHost { JavaVM *vm = nullptr; jobject activity = nullptr; };
 extern AndroidHost host;
 #else

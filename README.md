@@ -2,6 +2,8 @@
 
 Gioco di pesca in realtà virtuale. Si apre dal browser del visore (Meta Quest, Pico e simili): niente PC, niente installazione. Si gioca a mani nude o con i controller, e anche da telefono e computer con comandi semplificati.
 
+**Gioca qui: https://realeo1704-a11y.github.io/PescaTop/** — aprilo dal browser del visore e premi «Entra in VR».
+
 Versione 0.3: 6 luoghi, 6 tecniche, 48 esche, 7 canne, 81 pesci e 32 missioni.
 
 ## Come si gioca col visore
@@ -46,7 +48,7 @@ Pesci e missioni danno punti: i punti fanno salire di livello e sbloccano le can
 
 ## Provarlo
 
-Per la VR il browser richiede un indirizzo `https://`, quindi la cartella va pubblicata su un qualsiasi hosting statico (GitHub Pages, Netlify, Cloudflare Pages…). Non c'è niente da compilare. Sul proprio computer: `npm start`, poi `http://localhost:8080`.
+Per la VR il browser richiede un indirizzo `https://`, quindi la cartella va pubblicata su un qualsiasi hosting statico. Qui si usa GitHub Pages: Settings → Pages → Deploy from a branch → `main`, cartella `/ (root)`. Non c'è niente da compilare. Sul proprio computer: `npm start`, poi `http://localhost:8080`.
 
 ## Com'è fatto
 
